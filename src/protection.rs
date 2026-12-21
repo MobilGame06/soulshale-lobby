@@ -1,56 +1,51 @@
 //! Lobby protection: players cannot change or hurt anything.
+//!
+//! None of these handlers reads game state through the context: the events fire on whichever
+//! owner the world ticks on, and the plugin tracks who is online and who is in creative mode
+//! itself ([`Lobby::is_player`], [`Lobby::is_creative`]).
 
-use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
 
 use crate::state::Lobby;
 
-fn is_creative(ctx: &Ctx<'_>, player: Uuid) -> Result<bool> {
-    Ok(ctx.player(player).game_mode()? == i64::from(abi::game_mode::CREATIVE))
-}
-
-fn is_player(ctx: &Ctx<'_>, entity: Uuid) -> Result<bool> {
-    Ok(ctx.entity(entity).kind()? == Key::of("minecraft:player")?)
-}
-
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     // Block and item actions are refused unless the player is in creative mode.
-    load.on::<event::BlockBreak>().handle(|_, ctx, e| {
-        if !is_creative(ctx, e.player())? {
+    load.on::<event::BlockBreak>().handle(|lobby, _, e| {
+        if !lobby.is_creative(e.player()) {
             e.cancel();
         }
         Ok(())
     })?;
-    load.on::<event::BlockPlace>().handle(|_, ctx, e| {
-        if !is_creative(ctx, e.player())? {
+    load.on::<event::BlockPlace>().handle(|lobby, _, e| {
+        if !lobby.is_creative(e.player()) {
             e.cancel();
         }
         Ok(())
     })?;
-    load.on::<event::PlayerDropItem>().handle(|_, ctx, e| {
-        if !is_creative(ctx, e.player())? {
+    load.on::<event::PlayerDropItem>().handle(|lobby, _, e| {
+        if !lobby.is_creative(e.player()) {
             e.cancel();
         }
         Ok(())
     })?;
-    load.on::<event::EntityPickupItem>().handle(|_, ctx, e| {
-        if is_player(ctx, e.entity())? && !is_creative(ctx, e.entity())? {
+    load.on::<event::EntityPickupItem>().handle(|lobby, _, e| {
+        if lobby.is_player(e.entity()) && !lobby.is_creative(e.entity()) {
             e.cancel();
         }
         Ok(())
     })?;
 
-    // Players take no damage and never get hungry.
-    load.on::<event::EntityDamage>().handle(|_, ctx, e| {
-        if is_player(ctx, e.entity())? {
+    // Players take no damage; hunger never moves, so food stays full.
+    load.on::<event::EntityDamage>().handle(|lobby, _, e| {
+        if lobby.is_player(e.entity()) {
             e.cancel();
         }
         Ok(())
     })?;
     load.on::<event::PlayerFoodLevelChange>()
-        .handle(|_, ctx, e| {
+        .handle(|_, _, e| {
             e.cancel();
-            ctx.player(e.player()).set_food(20)
+            Ok(())
         })?;
 
     // No natural mobs and no rain.

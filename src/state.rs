@@ -34,6 +34,8 @@ pub struct Lobby {
     pub airborne: Mutex<HashSet<PlayerId>>,
     /// Players in creative mode: they keep their normal flight.
     pub creative: Mutex<HashSet<PlayerId>>,
+    /// Players that are online.
+    pub online: Mutex<HashSet<PlayerId>>,
     /// The client language of every player.
     pub languages: Mutex<Languages>,
 }
@@ -57,8 +59,19 @@ impl Lobby {
             menus: Mutex::default(),
             airborne: Mutex::default(),
             creative: Mutex::default(),
+            online: Mutex::default(),
             languages: Mutex::default(),
         }
+    }
+
+    /// Whether an entity is a player that is online.
+    pub fn is_player(&self, entity: Uuid) -> bool {
+        lock(&self.online).contains(&player_id(entity))
+    }
+
+    /// Whether a player is in creative mode.
+    pub fn is_creative(&self, player: Uuid) -> bool {
+        lock(&self.creative).contains(&player_id(player))
     }
 
     /// Forgets everything about a player that left.
@@ -69,5 +82,6 @@ impl Lobby {
         lock(&self.airborne).remove(&id);
         lock(&self.creative).remove(&id);
         lock(&self.languages).remove(&id);
+        lock(&self.online).remove(&id);
     }
 }

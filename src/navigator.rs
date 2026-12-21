@@ -7,6 +7,7 @@ use soulshale_plugin::prelude::*;
 
 use crate::lang::{Lang, Msg, lang_of, text};
 use crate::proxy::{self, Reply};
+use crate::spawn;
 use crate::state::{Lobby, lock, player_id};
 
 const ROWS: u32 = 6;
@@ -91,7 +92,7 @@ pub fn request(lobby: &Lobby, player: Uuid) -> Result<()> {
 }
 
 /// Opens the navigator for a player and asks for the player counts.
-fn open(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, servers: &[&str]) -> Result<()> {
+fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     let lang = lang_of(lobby, player);
     let filler = ItemStack::of("minecraft:gray_stained_glass_pane", 1)?
         .with(&ItemMeta::new().name(Text::plain(" ")).hide_tooltip())?;
@@ -107,20 +108,28 @@ fn open(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, servers: &[&str]) -> Result<
         slots.insert(i32::try_from(index).unwrap_or(0), (*name).to_owned());
     }
     lock(&lobby.menus).insert(player_id(player), slots);
-    let p = ctx.player(player);
-    p.open(&menu)?;
-    let pos = p.entity().location()?.pos;
-    p.player()
-        .sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
-    for name in servers.iter().take(SLOTS) {
+    let names: Vec<String> = servers
+        .iter()
+        .take(SLOTS)
+        .map(|name| (*name).to_owned())
+        .collect();
+    // The answer of the proxy arrives from the network: the menu opens on the player's owner.
+    spawn::on_player(player, move |ctx| {
+        let p = ctx.player(player);
+        p.open(&menu)?;
+        let pos = p.entity().location()?.pos;
         p.player()
-            .plugin_message(proxy::CHANNEL, &proxy::player_count(name))?;
-    }
-    Ok(())
+            .sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
+        for name in &names {
+            p.player()
+                .plugin_message(proxy::CHANNEL, &proxy::player_count(name))?;
+        }
+        Ok(())
+    })
 }
 
 /// A player count arrived: remember it and refresh the buttons of open navigators.
-fn show_count(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, server: &str, count: i32) -> Result<()> {
+fn show_count(lobby: &Lobby, player: Uuid, server: &str, count: i32) -> Result<()> {
     lock(&lobby.network)
         .players
         .insert(server.to_owned(), count);
@@ -134,12 +143,12 @@ fn show_count(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, server: &str, count: i
         });
     let Some(slot) = slot else { return Ok(()) };
     let item = server_item(lobby, lang_of(lobby, player), server, Some(count))?;
+    let slot = u32::try_from(slot).unwrap_or(0);
     // The player may have closed the menu meanwhile: nothing to refresh then.
-    let _ = ctx
-        .player(player)
-        .menu()
-        .set_slot(u32::try_from(slot).unwrap_or(0), &item);
-    Ok(())
+    spawn::on_player(player, move |ctx| {
+        let _ = ctx.player(player).menu().set_slot(slot, &item);
+        Ok(())
+    })
 }
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
@@ -154,7 +163,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
 
     // The proxy's answers.
     load.on::<event::PlayerPluginMessage>()
-        .handle(|lobby, ctx, e| {
+        .handle(|lobby, _, e| {
             if !proxy::is_proxy_channel(e.channel()) {
                 return Ok(());
             }
@@ -164,11 +173,11 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
                     lock(&lobby.network).servers =
                         servers.iter().map(|s| (*s).to_owned()).collect();
                     if lock(&lobby.pending).remove(&player_id(e.player())) {
-                        open(lobby, ctx, e.player(), &servers)?;
+                        open(lobby, e.player(), &servers)?;
                     }
                 }
                 Some(Reply::PlayerCount { server, count }) => {
-                    show_count(lobby, ctx, e.player(), server, count)?
+                    show_count(lobby, e.player(), server, count)?
                 }
                 None => {}
             }

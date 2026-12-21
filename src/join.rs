@@ -5,7 +5,7 @@ use soulshale_plugin::prelude::*;
 
 use crate::effects;
 use crate::proxy;
-use crate::state::Lobby;
+use crate::state::{Lobby, lock, player_id};
 
 /// The hotbar slot of the compass (the middle one).
 const COMPASS_SLOT: &str = "hotbar.4";
@@ -33,8 +33,9 @@ pub fn navigator_item() -> Result<ItemStack> {
 }
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
-    load.on::<event::PlayerJoin>().handle(|_, ctx, e| {
+    load.on::<event::PlayerJoin>().handle(|lobby, ctx, e| {
         e.set_message(&Text::plain(""));
+        lock(&lobby.online).insert(player_id(e.player()));
         let player = ctx.player(e.player());
         player.set_game_mode(i64::from(abi::game_mode::ADVENTURE))?;
         player.set_may_fly(true)?;
