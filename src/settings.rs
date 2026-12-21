@@ -1,7 +1,7 @@
 //! The plugin's `config.toml`.
 
-use soulshale_plugin::abi;
 use soulshale_plugin::Config;
+use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
 
 /// The defaults written on the first start.
@@ -24,7 +24,11 @@ impl Settings {
         let world = World::find(&c.string_or("spawn.world", "world"))?;
         Ok(Some(abi::Location {
             world: world.0,
-            pos: abi::Vec3 { x: c.float("spawn.x")?, y: c.float("spawn.y")?, z: c.float("spawn.z")? },
+            pos: abi::Vec3 {
+                x: c.float("spawn.x")?,
+                y: c.float("spawn.y")?,
+                z: c.float("spawn.z")?,
+            },
             yaw: c.float("spawn.yaw")? as f32,
             pitch: c.float("spawn.pitch")? as f32,
         }))
@@ -58,12 +62,15 @@ impl Settings {
 
     /// The icon a server has in the config, if any.
     pub fn server_icon(&self, server: &str) -> Option<String> {
-        Some(self.0.string_or(&format!("servers.{server}.icon"), "")).filter(|icon| !icon.is_empty())
+        Some(self.0.string_or(&format!("servers.{server}.icon"), ""))
+            .filter(|icon| !icon.is_empty())
     }
 
     /// The description of a server in a language (`en` or `de`), if any.
     pub fn server_description(&self, server: &str, language: &str) -> Option<String> {
-        let description = self.0.string_or(&format!("servers.{server}.description_{language}"), "");
+        let description = self
+            .0
+            .string_or(&format!("servers.{server}.description_{language}"), "");
         Some(description).filter(|text| !text.is_empty())
     }
 }

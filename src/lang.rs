@@ -16,7 +16,11 @@ pub enum Lang {
 
 impl Lang {
     pub fn from_locale(locale: &str) -> Self {
-        if locale.to_ascii_lowercase().starts_with("de") { Self::De } else { Self::En }
+        if locale.to_ascii_lowercase().starts_with("de") {
+            Self::De
+        } else {
+            Self::En
+        }
     }
 }
 
@@ -47,10 +51,18 @@ impl Msg {
             (Self::ClickToJoin, Lang::De) => "<yellow>Klicke zum Beitreten",
             (Self::YouAreHere, Lang::En) => "<green>You are here",
             (Self::YouAreHere, Lang::De) => "<green>Hier bist du",
-            (Self::SpawnSet, Lang::En) => "<green>Lobby spawn set to <white>{0}<green>, <white>{1}<green>, <white>{2}",
-            (Self::SpawnSet, Lang::De) => "<green>Lobby-Spawn gesetzt auf <white>{0}<green>, <white>{1}<green>, <white>{2}",
-            (Self::SpawnMissing, Lang::En) => "<red>No lobby spawn is set yet. An operator can set it with /setlobby.",
-            (Self::SpawnMissing, Lang::De) => "<red>Es ist noch kein Lobby-Spawn gesetzt. Ein Operator kann ihn mit /setlobby setzen.",
+            (Self::SpawnSet, Lang::En) => {
+                "<green>Lobby spawn set to <white>{0}<green>, <white>{1}<green>, <white>{2}"
+            }
+            (Self::SpawnSet, Lang::De) => {
+                "<green>Lobby-Spawn gesetzt auf <white>{0}<green>, <white>{1}<green>, <white>{2}"
+            }
+            (Self::SpawnMissing, Lang::En) => {
+                "<red>No lobby spawn is set yet. An operator can set it with /setlobby."
+            }
+            (Self::SpawnMissing, Lang::De) => {
+                "<red>Es ist noch kein Lobby-Spawn gesetzt. Ein Operator kann ihn mit /setlobby setzen."
+            }
             (Self::SentToSpawn, Lang::En) => "<gray>Back at the lobby spawn.",
             (Self::SentToSpawn, Lang::De) => "<gray>Zurueck am Lobby-Spawn.",
             (Self::NoServer, Lang::En) => "<red>That server does not exist.",
@@ -63,7 +75,9 @@ impl Msg {
 pub fn fill(template: &str, args: &[&str]) -> String {
     args.iter()
         .enumerate()
-        .fold(template.to_owned(), |text, (i, arg)| text.replace(&format!("{{{i}}}"), arg))
+        .fold(template.to_owned(), |text, (i, arg)| {
+            text.replace(&format!("{{{i}}}"), arg)
+        })
 }
 
 /// A message as text, in a language.
@@ -73,15 +87,19 @@ pub fn text(lang: Lang, msg: Msg, args: &[&str]) -> Text {
 
 /// The language of a player: its client locale, English until it is known.
 pub fn lang_of(lobby: &Lobby, player: Uuid) -> Lang {
-    lock(&lobby.languages).get(&player_id(player)).copied().unwrap_or_default()
+    lock(&lobby.languages)
+        .get(&player_id(player))
+        .copied()
+        .unwrap_or_default()
 }
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
-    load.on::<event::PlayerLocaleChange>().handle(|lobby, _, e| {
-        let lang = Lang::from_locale(e.locale());
-        lock(&lobby.languages).insert(player_id(e.player()), lang);
-        Ok(())
-    })?;
+    load.on::<event::PlayerLocaleChange>()
+        .handle(|lobby, _, e| {
+            let lang = Lang::from_locale(e.locale());
+            lock(&lobby.languages).insert(player_id(e.player()), lang);
+            Ok(())
+        })?;
     Ok(())
 }
 

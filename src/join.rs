@@ -15,7 +15,16 @@ fn all_slots() -> impl Iterator<Item = String> {
     (0..9)
         .map(|i| format!("hotbar.{i}"))
         .chain((0..27).map(|i| format!("container.{i}")))
-        .chain(["armor.head", "armor.chest", "armor.legs", "armor.feet", "weapon.offhand"].map(String::from))
+        .chain(
+            [
+                "armor.head",
+                "armor.chest",
+                "armor.legs",
+                "armor.feet",
+                "weapon.offhand",
+            ]
+            .map(String::from),
+        )
 }
 
 /// The compass that opens the navigator.

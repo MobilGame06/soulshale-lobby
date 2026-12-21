@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0
+
+First release, for Soulshale 0.1.0-beta.35 (Minecraft 26.4.1).
+
+- Server navigator: a compass opens a menu of the proxy's servers with live player counts,
+  configurable icons and descriptions; a click connects.
+- Settable lobby spawn: every player lands there on every join; `/setlobby`, `/hub`, `/lobby`.
+- Void rescue back to the spawn.
+- Lobby protection: no breaking, placing, damage, hunger, drops, pickups, mob spawns.
+- World rules: no fire, explosions, redstone, trampling; fixed time and clear weather.
+- Double jump with particles and sound.
+- Commands `/navigator`, `/server <name>` with tab completion.
+- German and English messages by client locale.

@@ -66,7 +66,9 @@ pub fn parse(data: &[u8]) -> Option<Reply<'_>> {
     match sub {
         "GetServers" => {
             let (list, _) = read_utf(rest)?;
-            Some(Reply::Servers(list.split(", ").filter(|name| !name.is_empty()).collect()))
+            Some(Reply::Servers(
+                list.split(", ").filter(|name| !name.is_empty()).collect(),
+            ))
         }
         "GetServer" => Some(Reply::Server(read_utf(rest)?.0)),
         "PlayerCount" => {
@@ -93,11 +95,23 @@ mod tests {
 
     #[test]
     fn parses_the_answers() {
-        assert_eq!(parse(&message(&["GetServers", "lobby, paper"])), Some(Reply::Servers(vec!["lobby", "paper"])));
-        assert_eq!(parse(&message(&["GetServer", "lobby"])), Some(Reply::Server("lobby")));
+        assert_eq!(
+            parse(&message(&["GetServers", "lobby, paper"])),
+            Some(Reply::Servers(vec!["lobby", "paper"]))
+        );
+        assert_eq!(
+            parse(&message(&["GetServer", "lobby"])),
+            Some(Reply::Server("lobby"))
+        );
         let mut count = message(&["PlayerCount", "paper"]);
         count.extend_from_slice(&7_i32.to_be_bytes());
-        assert_eq!(parse(&count), Some(Reply::PlayerCount { server: "paper", count: 7 }));
+        assert_eq!(
+            parse(&count),
+            Some(Reply::PlayerCount {
+                server: "paper",
+                count: 7
+            })
+        );
     }
 
     #[test]

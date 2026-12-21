@@ -2,6 +2,8 @@
 name = "soulshale-lobby"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.99"
+repository = "https://github.com/MobilGame06/soulshale-lobby"
 description = "Soulshale lobby: server navigator for Velocity/BungeeCord, lobby spawn, protection, double jump and world rules."
 publish = false
 

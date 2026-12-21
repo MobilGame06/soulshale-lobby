@@ -47,10 +47,11 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         }
         Ok(())
     })?;
-    load.on::<event::PlayerFoodLevelChange>().handle(|_, ctx, e| {
-        e.cancel();
-        ctx.player(e.player()).set_food(20)
-    })?;
+    load.on::<event::PlayerFoodLevelChange>()
+        .handle(|_, ctx, e| {
+            e.cancel();
+            ctx.player(e.player()).set_food(20)
+        })?;
 
     // No natural mobs and no rain.
     load.on::<event::PreCreatureSpawn>().handle(|_, _, e| {

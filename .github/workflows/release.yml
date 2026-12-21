@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            library: libsoulshale_lobby.so
+          - os: windows-latest
+            target: windows-x86_64
+            library: soulshale_lobby.dll
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - run: cargo test
+      - run: cargo build --release
+      - name: Package plugins/soulshale-lobby/
+        shell: bash
+        run: |
+          mkdir -p dist/soulshale-lobby
+          cp plugin.toml "target/release/${{ matrix.library }}" dist/soulshale-lobby/
+          cd dist && 7z a "../soulshale-lobby-${{ github.ref_name }}-${{ matrix.target }}.zip" soulshale-lobby
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: soulshale-lobby-*.zip

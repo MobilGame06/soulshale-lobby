@@ -16,10 +16,22 @@ const MENU_TYPE: &str = "minecraft:generic_9x6";
 const LOCKED: LockedSlots = LockedSlots::top(ROWS * 9);
 /// Icons of servers without one in the config; picked by name, so a server keeps its icon.
 const ICONS: &[&str] = &[
-    "minecraft:diamond_sword", "minecraft:iron_sword", "minecraft:golden_sword", "minecraft:bow",
-    "minecraft:potion", "minecraft:enchanted_book", "minecraft:ender_pearl", "minecraft:diamond",
-    "minecraft:gold_ingot", "minecraft:emerald", "minecraft:cooked_beef", "minecraft:golden_apple",
-    "minecraft:cookie", "minecraft:grass_block", "minecraft:iron_pickaxe", "minecraft:clock",
+    "minecraft:diamond_sword",
+    "minecraft:iron_sword",
+    "minecraft:golden_sword",
+    "minecraft:bow",
+    "minecraft:potion",
+    "minecraft:enchanted_book",
+    "minecraft:ender_pearl",
+    "minecraft:diamond",
+    "minecraft:gold_ingot",
+    "minecraft:emerald",
+    "minecraft:cooked_beef",
+    "minecraft:golden_apple",
+    "minecraft:cookie",
+    "minecraft:grass_block",
+    "minecraft:iron_pickaxe",
+    "minecraft:clock",
 ];
 
 fn is_navigator(flags: u32, menu_type: &str) -> bool {
@@ -34,7 +46,9 @@ fn icon_for(lobby: &Lobby, server: &str) -> String {
     if server.eq_ignore_ascii_case("lobby") {
         return "minecraft:compass".to_owned();
     }
-    let hash = server.bytes().fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(usize::from(b)));
+    let hash = server.bytes().fold(7usize, |h, b| {
+        h.wrapping_mul(31).wrapping_add(usize::from(b))
+    });
     ICONS[hash % ICONS.len()].to_owned()
 }
 
@@ -50,7 +64,15 @@ fn server_item(lobby: &Lobby, lang: Lang, server: &str, count: Option<i32>) -> R
     let players = count.map_or_else(|| "...".to_owned(), |n| n.to_string());
     lore.push(text(lang, Msg::Players, &[&players]));
     lore.push(Text::plain(""));
-    lore.push(text(lang, if here { Msg::YouAreHere } else { Msg::ClickToJoin }, &[]));
+    lore.push(text(
+        lang,
+        if here {
+            Msg::YouAreHere
+        } else {
+            Msg::ClickToJoin
+        },
+        &[],
+    ));
     let meta = ItemMeta::new()
         .name(Text::mini(&format!("<yellow>{server}")))
         .lore(lore)
@@ -88,23 +110,35 @@ fn open(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, servers: &[&str]) -> Result<
     let p = ctx.player(player);
     p.open(&menu)?;
     let pos = p.entity().location()?.pos;
-    p.player().sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
+    p.player()
+        .sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
     for name in servers.iter().take(SLOTS) {
-        p.player().plugin_message(proxy::CHANNEL, &proxy::player_count(name))?;
+        p.player()
+            .plugin_message(proxy::CHANNEL, &proxy::player_count(name))?;
     }
     Ok(())
 }
 
 /// A player count arrived: remember it and refresh the buttons of open navigators.
 fn show_count(lobby: &Lobby, ctx: &Ctx<'_>, player: Uuid, server: &str, count: i32) -> Result<()> {
-    lock(&lobby.network).players.insert(server.to_owned(), count);
+    lock(&lobby.network)
+        .players
+        .insert(server.to_owned(), count);
     let slot = lock(&lobby.menus)
         .get(&player_id(player))
-        .and_then(|slots| slots.iter().find(|(_, name)| name.as_str() == server).map(|(slot, _)| *slot));
+        .and_then(|slots| {
+            slots
+                .iter()
+                .find(|(_, name)| name.as_str() == server)
+                .map(|(slot, _)| *slot)
+        });
     let Some(slot) = slot else { return Ok(()) };
     let item = server_item(lobby, lang_of(lobby, player), server, Some(count))?;
     // The player may have closed the menu meanwhile: nothing to refresh then.
-    let _ = ctx.player(player).menu().set_slot(u32::try_from(slot).unwrap_or(0), &item);
+    let _ = ctx
+        .player(player)
+        .menu()
+        .set_slot(u32::try_from(slot).unwrap_or(0), &item);
     Ok(())
 }
 
@@ -119,23 +153,27 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     })?;
 
     // The proxy's answers.
-    load.on::<event::PlayerPluginMessage>().handle(|lobby, ctx, e| {
-        if !proxy::is_proxy_channel(e.channel()) {
-            return Ok(());
-        }
-        match proxy::parse(e.data()) {
-            Some(Reply::Server(name)) => lock(&lobby.network).current = Some(name.to_owned()),
-            Some(Reply::Servers(servers)) => {
-                lock(&lobby.network).servers = servers.iter().map(|s| (*s).to_owned()).collect();
-                if lock(&lobby.pending).remove(&player_id(e.player())) {
-                    open(lobby, ctx, e.player(), &servers)?;
-                }
+    load.on::<event::PlayerPluginMessage>()
+        .handle(|lobby, ctx, e| {
+            if !proxy::is_proxy_channel(e.channel()) {
+                return Ok(());
             }
-            Some(Reply::PlayerCount { server, count }) => show_count(lobby, ctx, e.player(), server, count)?,
-            None => {}
-        }
-        Ok(())
-    })?;
+            match proxy::parse(e.data()) {
+                Some(Reply::Server(name)) => lock(&lobby.network).current = Some(name.to_owned()),
+                Some(Reply::Servers(servers)) => {
+                    lock(&lobby.network).servers =
+                        servers.iter().map(|s| (*s).to_owned()).collect();
+                    if lock(&lobby.pending).remove(&player_id(e.player())) {
+                        open(lobby, ctx, e.player(), &servers)?;
+                    }
+                }
+                Some(Reply::PlayerCount { server, count }) => {
+                    show_count(lobby, ctx, e.player(), server, count)?
+                }
+                None => {}
+            }
+            Ok(())
+        })?;
 
     // The menu is locked; a click on a server connects to it.
     load.on::<event::InventoryDrag>().handle(|_, _, e| {
@@ -149,13 +187,16 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             return Ok(());
         }
         LOCKED.guard_click(e);
-        let server = lock(&lobby.menus).get(&player_id(e.player())).and_then(|slots| slots.get(&e.slot()).cloned());
+        let server = lock(&lobby.menus)
+            .get(&player_id(e.player()))
+            .and_then(|slots| slots.get(&e.slot()).cloned());
         let Some(server) = server else { return Ok(()) };
         connect(lobby, e.player(), &server)?;
         // The click runs on the player's owner, so the menu and the sound are fine here.
         let p = ctx.player(e.player());
         let pos = p.entity().location()?.pos;
-        p.player().sound("minecraft:ui.button.click", 0, pos, 1.0, 1.2)?;
+        p.player()
+            .sound("minecraft:ui.button.click", 0, pos, 1.0, 1.2)?;
         p.close_menu()
     })?;
     Ok(())
