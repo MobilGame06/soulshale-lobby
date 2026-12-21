@@ -7,9 +7,6 @@ use crate::effects;
 use crate::proxy;
 use crate::state::{Lobby, lock, player_id};
 
-/// The hotbar slot of the compass (the middle one).
-const COMPASS_SLOT: &str = "hotbar.4";
-
 /// Every slot of a player's inventory in the names of `/item`.
 fn all_slots() -> impl Iterator<Item = String> {
     (0..9)
@@ -46,9 +43,13 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         for slot in all_slots() {
             player.entity().set_slot(&slot, &empty)?;
         }
-        player.entity().set_slot(COMPASS_SLOT, &navigator_item()?)?;
+        let slot = format!("hotbar.{}", lobby.settings.compass_slot());
+        player.entity().set_slot(&slot, &navigator_item()?)?;
         let at = player.entity().location()?.pos;
-        effects::welcome(&player.player(), at)
+        if lobby.settings.effects_enabled() {
+            effects::welcome(&player.player(), at)?;
+        }
+        Ok(())
     })?;
     load.on::<event::PlayerLeave>().handle(|lobby, _, e| {
         lobby.forget(e.player());

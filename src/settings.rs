@@ -60,6 +60,35 @@ impl Settings {
         self.0.bool_or("world.clear_weather", true)
     }
 
+    /// Whether the double jump is on.
+    pub fn double_jump_enabled(&self) -> bool {
+        self.0.bool_or("double_jump.enabled", true)
+    }
+
+    /// The launch strength along the view direction and upwards, both as a multiplier.
+    pub fn double_jump_power(&self) -> (f64, f64) {
+        let power = |key: &str| self.0.float(key).unwrap_or(1.0).clamp(0.0, 5.0);
+        (
+            power("double_jump.horizontal"),
+            power("double_jump.vertical"),
+        )
+    }
+
+    /// Whether particles and sounds play.
+    pub fn effects_enabled(&self) -> bool {
+        self.0.bool_or("effects.enabled", true)
+    }
+
+    /// Whether players in creative mode may build and pick up items.
+    pub fn creative_build(&self) -> bool {
+        self.0.bool_or("protection.creative_build", true)
+    }
+
+    /// The hotbar slot (0-8) of the navigator compass.
+    pub fn compass_slot(&self) -> i64 {
+        self.0.int("join.compass_slot").unwrap_or(4).clamp(0, 8)
+    }
+
     /// The servers of a hand-made navigator, in order; `None` lists every server of the proxy.
     pub fn custom_servers(&self) -> Option<Vec<String>> {
         if !self

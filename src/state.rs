@@ -1,7 +1,7 @@
 //! The plugin's shared state.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use soulshale_plugin::prelude::*;
 
@@ -29,7 +29,7 @@ pub struct Lobby {
     /// Players waiting for the proxy's answer to `GetServers`.
     pub pending: Mutex<HashSet<PlayerId>>,
     /// Per player: the server behind every slot of its open navigator.
-    pub menus: Mutex<HashMap<PlayerId, HashMap<i32, String>>>,
+    pub menus: Arc<Mutex<HashMap<PlayerId, HashMap<i32, String>>>>,
     /// Players that used their double jump and have not landed yet.
     pub airborne: Mutex<HashSet<PlayerId>>,
     /// Players in creative mode: they keep their normal flight.
@@ -56,7 +56,7 @@ impl Lobby {
             compass,
             network: Mutex::default(),
             pending: Mutex::default(),
-            menus: Mutex::default(),
+            menus: Arc::default(),
             airborne: Mutex::default(),
             creative: Mutex::default(),
             online: Mutex::default(),

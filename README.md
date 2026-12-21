@@ -114,6 +114,20 @@ y = -20.0          # below this height players return to the spawn
 time = 6000        # fixed time of day in ticks, -1 leaves the time alone
 clear_weather = true
 
+[join]
+compass_slot = 4   # hotbar slot 0-8 of the navigator compass
+
+[double_jump]
+enabled = true
+horizontal = 1.0   # strength multipliers
+vertical = 1.0
+
+[protection]
+creative_build = true   # creative players may build and pick up; nobody can drop or hit
+
+[effects]
+enabled = true     # particles and sounds
+
 [navigator]        # which servers the navigator lists
 mode = "auto"      # "auto": all proxy servers; "custom": only `servers`, in this order
 servers = ["lobby", "paper"]

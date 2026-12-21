@@ -1,6 +1,7 @@
 //! The server navigator: a compass that lists the proxy's servers with live player counts.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
@@ -132,6 +133,7 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     };
     let servers = &servers[..servers.len().min(MAX_SERVERS)];
     let (rows, positions) = layout(servers.len());
+    let effects = lobby.settings.effects_enabled();
     let filler = ItemStack::of("minecraft:gray_stained_glass_pane", 1)?
         .with(&ItemMeta::new().name(Text::plain(" ")).hide_tooltip())?;
     let mut menu = Menu::chest(rows, text(lang, Msg::NavigatorTitle, &[]));
@@ -144,15 +146,19 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
         menu = menu.set(*slot, server_item(lobby, lang, name, count)?);
         slots.insert(i32::try_from(*slot).unwrap_or(0), (*name).to_owned());
     }
-    lock(&lobby.menus).insert(player_id(player), slots);
+    let menus = Arc::clone(&lobby.menus);
     let names: Vec<String> = servers.iter().map(|name| (*name).to_owned()).collect();
     // The answer of the proxy arrives from the network: the menu opens on the player's owner.
     spawn::on_player(player, move |ctx| {
         let p = ctx.player(player);
         p.open(&menu)?;
-        let pos = p.entity().location()?.pos;
-        p.player()
-            .sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
+        // After opening: the close of a navigator that was open before must not drop these.
+        lock(&menus).insert(player_id(player), slots);
+        if effects {
+            let pos = p.entity().location()?.pos;
+            p.player()
+                .sound("minecraft:block.chest.open", 0, pos, 1.0, 1.0)?;
+        }
         for name in &names {
             p.player()
                 .plugin_message(proxy::CHANNEL, &proxy::player_count(name))?;
@@ -217,6 +223,14 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             Ok(())
         })?;
 
+    // A closed navigator no longer receives count updates (they would hit the next menu).
+    load.on::<event::InventoryClose>().handle(|lobby, _, e| {
+        if is_navigator(e.flags(), e.menu_type()) {
+            lock(&lobby.menus).remove(&player_id(e.player()));
+        }
+        Ok(())
+    })?;
+
     // The menu is locked; a click on a server connects to it.
     load.on::<event::InventoryDrag>().handle(|_, _, e| {
         if is_navigator(e.flags(), e.menu_type()) {
@@ -236,9 +250,11 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         connect(lobby, e.player(), &server)?;
         // The click runs on the player's owner, so the menu and the sound are fine here.
         let p = ctx.player(e.player());
-        let pos = p.entity().location()?.pos;
-        p.player()
-            .sound("minecraft:ui.button.click", 0, pos, 1.0, 1.2)?;
+        if lobby.settings.effects_enabled() {
+            let pos = p.entity().location()?.pos;
+            p.player()
+                .sound("minecraft:ui.button.click", 0, pos, 1.0, 1.2)?;
+        }
         p.close_menu()
     })?;
     Ok(())

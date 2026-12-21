@@ -23,6 +23,26 @@ time = 6000
 # Keep the sky clear.
 clear_weather = true
 
+# What a joining player gets.
+[join]
+# Hotbar slot (0-8, left to right) of the navigator compass.
+compass_slot = 4
+
+# The double jump: double tap jump in the air. The numbers multiply the launch strength.
+[double_jump]
+enabled = true
+horizontal = 1.0
+vertical = 1.0
+
+# Lobby protection.
+[protection]
+# Players in creative mode may build and pick up items. Nobody can drop items or hit others.
+creative_build = true
+
+# Particles and sounds (double jump, join, navigator).
+[effects]
+enabled = true
+
 # Which servers the navigator lists.
 [navigator]
 # "auto":   every server of the proxy, in the proxy's order.

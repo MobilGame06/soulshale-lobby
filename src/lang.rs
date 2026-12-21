@@ -64,7 +64,7 @@ impl Msg {
                 "<red>Es ist noch kein Lobby-Spawn gesetzt. Ein Operator kann ihn mit /setlobby setzen."
             }
             (Self::SentToSpawn, Lang::En) => "<gray>Back at the lobby spawn.",
-            (Self::SentToSpawn, Lang::De) => "<gray>Zurueck am Lobby-Spawn.",
+            (Self::SentToSpawn, Lang::De) => "<gray>Zurück am Lobby-Spawn.",
             (Self::NoServer, Lang::En) => "<red>That server does not exist.",
             (Self::NoServer, Lang::De) => "<red>Diesen Server gibt es nicht.",
         }
