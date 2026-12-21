@@ -93,12 +93,6 @@ The size of the menu follows the number of servers: rows = 2 + ceil(servers / 7)
 3 and at most 6 rows. The servers sit in the inner rows, at most 7 per row, each row
 centered. The first and last row and the outer columns are glass panes as a border.
 
-![Navigator with two servers](docs/images/navigator-auto-2-servers.png)
-![Navigator with nine servers](docs/images/navigator-auto-9-servers.png)
-![Navigator in custom mode with a tooltip](docs/images/navigator-custom.png)
-
-The images are illustrations of the layout, not in-game screenshots.
-
 ## Configuration
 
 `plugins/soulshale-lobby/config.toml`:
