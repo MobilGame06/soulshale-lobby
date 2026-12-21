@@ -38,6 +38,10 @@ pub enum Msg {
     NoServer,
     Reloaded,
     ReloadFailed,
+    PlayersOnly,
+    NoServers,
+    NoAnswer,
+    AlreadyHere,
 }
 
 impl Msg {
@@ -69,6 +73,18 @@ impl Msg {
             (Self::SentToSpawn, Lang::De) => "<gray>Zurück am Lobby-Spawn.",
             (Self::NoServer, Lang::En) => "<red>That server does not exist.",
             (Self::NoServer, Lang::De) => "<red>Diesen Server gibt es nicht.",
+            (Self::PlayersOnly, Lang::En) => "<red>Only players can use this.",
+            (Self::PlayersOnly, Lang::De) => "<red>Das können nur Spieler benutzen.",
+            (Self::NoServers, Lang::En) => "<red>There is no server to show.",
+            (Self::NoServers, Lang::De) => "<red>Es gibt keinen Server, der angezeigt werden kann.",
+            (Self::NoAnswer, Lang::En) => {
+                "<red>The proxy did not answer. Is this server behind Velocity or BungeeCord?"
+            }
+            (Self::NoAnswer, Lang::De) => {
+                "<red>Der Proxy antwortet nicht. Läuft dieser Server hinter Velocity oder BungeeCord?"
+            }
+            (Self::AlreadyHere, Lang::En) => "<yellow>You are already on that server.",
+            (Self::AlreadyHere, Lang::De) => "<yellow>Du bist schon auf diesem Server.",
             (Self::Reloaded, Lang::En) => "<green>Config reloaded.",
             (Self::Reloaded, Lang::De) => "<green>Config neu geladen.",
             (Self::ReloadFailed, Lang::En) => {

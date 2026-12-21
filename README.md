@@ -42,13 +42,42 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
 ## Commands and permissions
 
-| Command | Who | What |
+| Command | Permission (default) | What |
 |---|---|---|
-| `/hub`, `/lobby` | everyone | teleport to the lobby spawn |
-| `/navigator` | everyone | open the server menu without the compass |
-| `/server <name>` | everyone | connect to a server of the proxy (tab completion) |
-| `/setlobby` | permission `soulshale-lobby.setlobby` (operators by default) | set the lobby spawn |
-| `/lobbyreload` | permission `soulshale-lobby.reload` (operators by default) | read `config.toml` again without a restart; an invalid file keeps the old values |
+| `/hub`, `/lobby` | `soulshale-lobby.hub` (everyone) | teleport to the lobby spawn |
+| `/navigator` | `soulshale-lobby.navigator` (everyone) | open the server menu without the compass |
+| `/server <name>` | `soulshale-lobby.server` (everyone) | connect to a server of the proxy (tab completion, any spelling) |
+| `/setlobby` | `soulshale-lobby.setlobby` (operators) | set the lobby spawn to where you stand |
+| `/lobbyreload` | `soulshale-lobby.reload` (operators) | read `config.toml` again without a restart; an invalid file keeps the old values |
+
+Every command checks its permission, so a permission plugin can revoke or grant any of them.
+`/server` with the name of the server you are on says so instead of reconnecting. All commands
+except `/lobbyreload` need a player; the console gets a message.
+
+## Edge cases
+
+The plugin is written for these situations:
+
+- **No proxy or no answer.** If the proxy does not answer the server list within three
+  seconds (a standalone server, or `bungee-plugin-message-channel = false`), the player is told
+  instead of the menu staying shut. An empty list opens no menu and says so.
+- **Spam.** Opening the menu is limited to twice a second and connecting to once every two
+  seconds per player.
+- **No spawn or a deleted world.** Without `/setlobby`, or when the world of the spawn no
+  longer exists, players spawn normally and the void rescue does nothing; `/hub` says that no
+  spawn is set.
+- **Custom list.** Duplicate names (any case) are listed once, servers that the proxy does not
+  know simply fail to connect with the proxy's own message, and more than 28 servers are cut
+  off.
+- **Flying.** With the double jump disabled nobody can fly either; creative and spectator
+  players keep their own flight.
+- **Compass.** It opens the menu on a right click only (not on a left click), also when you
+  click a block, and the click does not open chests, doors or buttons. It cannot be moved,
+  swapped to the off hand or dropped (creative players may move it if `creative_build` is on).
+- **Interaction.** Without creative building nobody can use blocks, armor stands, item frames,
+  boats, minecarts, buckets or beds. Nobody drops items or hits others, even in creative mode.
+- **Messages.** Join and quit messages are hidden.
+- **Players that leave.** Menus, cooldowns and languages of a player are forgotten at once.
 
 ## Navigator
 

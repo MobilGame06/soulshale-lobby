@@ -30,14 +30,13 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     load.on::<event::PlayerToggleFlight>()
         .handle(|lobby, _, e| {
             let uuid = e.player();
-            if !e.on()
-                || !lobby.settings.double_jump_enabled()
-                || lock(&lobby.creative).contains(&player_id(uuid))
-            {
+            if !e.on() || lock(&lobby.creative).contains(&player_id(uuid)) {
                 return Ok(());
             }
+            // Always refused: with the double jump off nobody gets to fly either.
             e.cancel();
-            let jump = lock(&lobby.airborne).insert(player_id(uuid));
+            let jump = lobby.settings.double_jump_enabled()
+                && lock(&lobby.airborne).insert(player_id(uuid));
             let power = lobby.settings.double_jump_power();
             let effects = lobby.settings.effects_enabled();
             let owner = scheduler::owner_of_entity(uuid)?;
@@ -58,11 +57,11 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             Ok(())
         })?;
 
-    // Creative players are left alone.
+    // Creative and spectator players keep their own flight.
     load.on::<event::PlayerGameModeChange>()
         .handle(|lobby, _, e| {
             let id = player_id(e.player());
-            if e.to() == abi::game_mode::CREATIVE {
+            if e.to() == abi::game_mode::CREATIVE || e.to() == abi::game_mode::SPECTATOR {
                 lock(&lobby.creative).insert(id);
             } else {
                 lock(&lobby.creative).remove(&id);

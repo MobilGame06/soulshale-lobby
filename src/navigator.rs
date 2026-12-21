@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
@@ -17,6 +18,11 @@ const MIN_ROWS: u32 = 3;
 const MAX_ROWS: u32 = 6;
 /// What fits in the largest menu: its inner rows.
 const MAX_SERVERS: usize = PER_ROW * (MAX_ROWS as usize - 2);
+/// How often a player may open the menu, and how often it may connect.
+const OPEN_COOLDOWN: Duration = Duration::from_millis(500);
+const CONNECT_COOLDOWN: Duration = Duration::from_secs(2);
+/// Ticks to wait for the proxy's list before telling the player it is silent.
+const ANSWER_TIMEOUT: u64 = 60;
 const MENU_PREFIX: &str = "minecraft:generic_9x";
 /// Icons of servers without one in the config; picked by name, so a server keeps its icon.
 const ICONS: &[&str] = &[
@@ -114,7 +120,22 @@ fn server_item(lobby: &Lobby, lang: Lang, server: &str, count: Option<i32>) -> R
 
 /// Asks the proxy for what the navigator shows.
 pub fn request(lobby: &Lobby, player: Uuid) -> Result<()> {
+    if !lobby.throttle(player, "open", OPEN_COOLDOWN) {
+        return Ok(());
+    }
     lock(&lobby.pending).insert(player_id(player));
+    // Without a proxy nobody answers: tell the player instead of staying silent.
+    let (pending, lang) = (Arc::clone(&lobby.pending), lang_of(lobby, player));
+    scheduler::run_on(
+        scheduler::owner_of_entity(player)?,
+        ANSWER_TIMEOUT,
+        move |_| {
+            if lock(&pending).remove(&player_id(player)) {
+                Player::new(player).send(text(lang, Msg::NoAnswer, &[]))?;
+            }
+            Ok(())
+        },
+    )?;
     let p = Player::new(player);
     if lock(&lobby.network).current.is_none() {
         p.plugin_message(proxy::CHANNEL, &proxy::get_server())?;
@@ -132,6 +153,9 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
         None => servers.to_vec(),
     };
     let servers = &servers[..servers.len().min(MAX_SERVERS)];
+    if servers.is_empty() {
+        return Player::new(player).send(text(lang, Msg::NoServers, &[]));
+    }
     let (rows, positions) = layout(servers.len());
     let effects = lobby.settings.effects_enabled();
     let filler = ItemStack::of("minecraft:gray_stained_glass_pane", 1)?
@@ -191,8 +215,17 @@ fn show_count(lobby: &Lobby, player: Uuid, server: &str, count: i32) -> Result<(
 }
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
-    // Right click with the compass.
+    // Right click with the compass. Using an item on a block also opens containers, doors and
+    // the like: that is refused here too, so the compass and the protection cannot disagree.
     load.on::<event::PlayerInteract>().handle(|lobby, _, e| {
+        let action = e.action();
+        let on_block = action == abi::events::interact::USE_ON_BLOCK;
+        if !on_block && action != abi::events::interact::USE_ITEM {
+            return Ok(());
+        }
+        if on_block && !(lobby.settings.creative_build() && lobby.is_creative(e.player())) {
+            e.cancel();
+        }
         let item = e.item();
         if item.is_empty() || item.kind()? != lobby.compass {
             return Ok(());
@@ -235,6 +268,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     load.on::<event::InventoryDrag>().handle(|_, _, e| {
         if is_navigator(e.flags(), e.menu_type()) {
             locked(e.menu_type()).guard_drag(e);
+            e.cancel();
         }
         Ok(())
     })?;
@@ -242,7 +276,9 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         if !is_navigator(e.flags(), e.menu_type()) {
             return Ok(());
         }
+        // Nothing in the menu or the inventory below it moves.
         locked(e.menu_type()).guard_click(e);
+        e.cancel();
         let server = lock(&lobby.menus)
             .get(&player_id(e.player()))
             .and_then(|slots| slots.get(&e.slot()).cloned());
@@ -263,7 +299,15 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
 /// Tells a player and sends it to a server. Needs no context, so commands can call it.
 pub fn connect(lobby: &Lobby, player: Uuid, server: &str) -> Result<()> {
     let p = Player::new(player);
-    p.send(text(lang_of(lobby, player), Msg::Joining, &[server]))?;
+    let lang = lang_of(lobby, player);
+    let here = lock(&lobby.network).current.clone();
+    if here.is_some_and(|current| current.eq_ignore_ascii_case(server)) {
+        return p.send(text(lang, Msg::AlreadyHere, &[]));
+    }
+    if !lobby.throttle(player, "connect", CONNECT_COOLDOWN) {
+        return Ok(());
+    }
+    p.send(text(lang, Msg::Joining, &[server]))?;
     p.plugin_message(proxy::CHANNEL, &proxy::connect(server))
 }
 

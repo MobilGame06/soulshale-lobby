@@ -39,6 +39,56 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         Ok(())
     })?;
 
+    // Armor stands, item frames, villagers, boats, buckets and beds are left alone as well.
+    load.on::<event::PlayerInteractEntity>()
+        .handle(|lobby, _, e| {
+            if !creative_may_build(lobby, e.player()) {
+                e.cancel();
+            }
+            Ok(())
+        })?;
+    load.on::<event::PlayerBucket>().handle(|lobby, _, e| {
+        if !creative_may_build(lobby, e.player()) {
+            e.cancel();
+        }
+        Ok(())
+    })?;
+    load.on::<event::PlayerBedEnter>().handle(|_, _, e| {
+        e.cancel();
+        Ok(())
+    })?;
+    load.on::<event::VehicleEnter>().handle(|_, _, e| {
+        e.cancel();
+        Ok(())
+    })?;
+    load.on::<event::action::HangingBreak>().handle(|_, _, e| {
+        e.cancel();
+        Ok(())
+    })?;
+    load.on::<event::action::HangingPlace>().handle(|_, _, e| {
+        e.cancel();
+        Ok(())
+    })?;
+    // The hands and the player's own inventory stay as they are: no moving the compass.
+    load.on::<event::PlayerSwapHands>().handle(|lobby, _, e| {
+        if !creative_may_build(lobby, e.player()) {
+            e.cancel();
+        }
+        Ok(())
+    })?;
+    load.on::<event::InventoryClick>().handle(|lobby, _, e| {
+        if e.menu_type() == "minecraft:inventory" && !creative_may_build(lobby, e.player()) {
+            e.cancel();
+        }
+        Ok(())
+    })?;
+    load.on::<event::InventoryDrag>().handle(|lobby, _, e| {
+        if e.menu_type() == "minecraft:inventory" && !creative_may_build(lobby, e.player()) {
+            e.cancel();
+        }
+        Ok(())
+    })?;
+
     // Nobody hits anybody: the attack itself is refused, so there is no knockback either.
     load.on::<event::PlayerAttackEntity>().handle(|_, _, e| {
         e.cancel();

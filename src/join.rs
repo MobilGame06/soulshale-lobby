@@ -52,6 +52,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         Ok(())
     })?;
     load.on::<event::PlayerLeave>().handle(|lobby, _, e| {
+        e.set_message(&Text::plain(""));
         lobby.forget(e.player());
         Ok(())
     })?;

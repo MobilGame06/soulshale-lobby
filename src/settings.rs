@@ -21,7 +21,10 @@ impl Settings {
         if !c.bool_or("spawn.set", false) {
             return Ok(None);
         }
-        let world = World::find(&c.string_or("spawn.world", "world"))?;
+        // A world that does not exist (any more) is the same as no spawn.
+        let Ok(world) = World::find(&c.string_or("spawn.world", "world")) else {
+            return Ok(None);
+        };
         Ok(Some(abi::Location {
             world: world.0,
             pos: abi::Vec3 {
@@ -104,7 +107,13 @@ impl Settings {
             return None;
         }
         let list = self.0.toml("navigator.servers").unwrap_or_default();
-        Some(parse_list(&list))
+        let mut servers: Vec<String> = Vec::new();
+        for name in parse_list(&list) {
+            if !servers.iter().any(|s| s.eq_ignore_ascii_case(&name)) {
+                servers.push(name);
+            }
+        }
+        Some(servers)
     }
 
     /// The name shown for a server (MiniMessage allowed); the proxy name by default.

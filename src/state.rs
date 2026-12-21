@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use soulshale_plugin::prelude::*;
 
@@ -27,12 +28,14 @@ pub struct Lobby {
     /// What the proxy told us about its servers.
     pub network: Mutex<Network>,
     /// Players waiting for the proxy's answer to `GetServers`.
-    pub pending: Mutex<HashSet<PlayerId>>,
+    pub pending: Arc<Mutex<HashSet<PlayerId>>>,
     /// Per player: the server behind every slot of its open navigator.
     pub menus: Arc<Mutex<HashMap<PlayerId, HashMap<i32, String>>>>,
     /// Players that used their double jump and have not landed yet.
     pub airborne: Mutex<HashSet<PlayerId>>,
-    /// Players in creative mode: they keep their normal flight.
+    /// When a player last used a throttled action.
+    pub cooldowns: Mutex<HashMap<(PlayerId, &'static str), Instant>>,
+    /// Players in creative or spectator mode: they keep their normal flight.
     pub creative: Mutex<HashSet<PlayerId>>,
     /// Players that are online.
     pub online: Mutex<HashSet<PlayerId>>,
@@ -55,8 +58,9 @@ impl Lobby {
             settings,
             compass,
             network: Mutex::default(),
-            pending: Mutex::default(),
+            pending: Arc::default(),
             menus: Arc::default(),
+            cooldowns: Mutex::default(),
             airborne: Mutex::default(),
             creative: Mutex::default(),
             online: Mutex::default(),
@@ -69,9 +73,22 @@ impl Lobby {
         lock(&self.online).contains(&player_id(entity))
     }
 
-    /// Whether a player is in creative mode.
+    /// Whether a player is in creative or spectator mode.
     pub fn is_creative(&self, player: Uuid) -> bool {
         lock(&self.creative).contains(&player_id(player))
+    }
+
+    /// Whether a player may use an action again; if so, the action counts as used now.
+    pub fn throttle(&self, player: Uuid, action: &'static str, window: Duration) -> bool {
+        let now = Instant::now();
+        let mut cooldowns = lock(&self.cooldowns);
+        let key = (player_id(player), action);
+        let last = cooldowns.get(&key).copied();
+        if !ready(last, now, window) {
+            return false;
+        }
+        cooldowns.insert(key, now);
+        true
     }
 
     /// Forgets everything about a player that left.
@@ -79,9 +96,33 @@ impl Lobby {
         let id = player_id(player);
         lock(&self.pending).remove(&id);
         lock(&self.menus).remove(&id);
+        lock(&self.cooldowns).retain(|(player, _), _| *player != id);
         lock(&self.airborne).remove(&id);
         lock(&self.creative).remove(&id);
         lock(&self.languages).remove(&id);
         lock(&self.online).remove(&id);
+    }
+}
+
+/// Whether `window` has passed since `last`.
+fn ready(last: Option<Instant>, now: Instant, window: Duration) -> bool {
+    last.is_none_or(|last| now.duration_since(last) >= window)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn throttle_window() {
+        let start = Instant::now();
+        let window = Duration::from_millis(500);
+        assert!(ready(None, start, window));
+        assert!(!ready(
+            Some(start),
+            start + Duration::from_millis(100),
+            window
+        ));
+        assert!(ready(Some(start), start + window, window));
     }
 }
