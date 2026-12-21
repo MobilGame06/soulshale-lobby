@@ -3,7 +3,7 @@
 A lobby plugin for a [Soulshale](https://soulshale.org) server that sits behind a
 Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
-**Status:** early release (0.1.0), built against Soulshale `0.1.0-beta.35` for Minecraft
+**Version 1.0.0**, built against Soulshale `0.1.0-beta.35` for Minecraft
 `26.4.1`. Soulshale's plugin API is stable at major version 1; the plugin needs API `1.0`.
 
 ## Features
@@ -232,3 +232,7 @@ platforms (Linux through `cargo zigbuild` against glibc 2.28, like the server), 
 into `soulshale-lobby-<version>.soul` (`plugin.toml` plus `native/<target>/`) and publishes it
 with `SHA256SUMS`. Starting the workflow by hand is a dry run that only uploads the package as
 an artifact.
+
+## License
+
+Apache-2.0, see `LICENSE`.

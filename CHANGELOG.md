@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 1.0.0
 
 Release: one `.soul` package for Linux, Windows and macOS (x86_64 and aarch64) with checksums.
 
