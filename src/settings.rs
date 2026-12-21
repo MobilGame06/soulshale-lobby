@@ -60,6 +60,26 @@ impl Settings {
         self.0.bool_or("world.clear_weather", true)
     }
 
+    /// The servers of a hand-made navigator, in order; `None` lists every server of the proxy.
+    pub fn custom_servers(&self) -> Option<Vec<String>> {
+        if !self
+            .0
+            .string_or("navigator.mode", "auto")
+            .eq_ignore_ascii_case("custom")
+        {
+            return None;
+        }
+        let list = self.0.toml("navigator.servers").unwrap_or_default();
+        Some(parse_list(&list))
+    }
+
+    /// The name shown for a server (MiniMessage allowed); the proxy name by default.
+    pub fn server_name(&self, server: &str) -> String {
+        Some(self.0.string_or(&format!("servers.{server}.name"), ""))
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| format!("<yellow>{server}"))
+    }
+
     /// The icon a server has in the config, if any.
     pub fn server_icon(&self, server: &str) -> Option<String> {
         Some(self.0.string_or(&format!("servers.{server}.icon"), ""))
@@ -72,5 +92,30 @@ impl Settings {
             .0
             .string_or(&format!("servers.{server}.description_{language}"), "");
         Some(description).filter(|text| !text.is_empty())
+    }
+}
+
+/// The strings of a TOML array such as `["lobby", "paper"]`.
+fn parse_list(toml: &str) -> Vec<String> {
+    toml.trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|item| item.trim().trim_matches(['"', '\'']).trim())
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_a_toml_array() {
+        assert_eq!(parse_list(r#"["lobby", "paper"]"#), ["lobby", "paper"]);
+        assert_eq!(parse_list("['a','b',]"), ["a", "b"]);
+        assert!(parse_list("[]").is_empty());
+        assert!(parse_list("").is_empty());
     }
 }

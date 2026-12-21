@@ -105,7 +105,7 @@ fn server_item(lobby: &Lobby, lang: Lang, server: &str, count: Option<i32>) -> R
         &[],
     ));
     let meta = ItemMeta::new()
-        .name(Text::mini(&format!("<yellow>{server}")))
+        .name(Text::mini(&lobby.settings.server_name(server)))
         .lore(lore)
         .glint(here);
     ItemStack::of(&icon_for(lobby, server), 1)?.with(&meta)
@@ -124,6 +124,12 @@ pub fn request(lobby: &Lobby, player: Uuid) -> Result<()> {
 /// Opens the navigator for a player and asks for the player counts.
 fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     let lang = lang_of(lobby, player);
+    // A hand-made list replaces the proxy's; its servers need not be in the proxy's answer.
+    let custom = lobby.settings.custom_servers();
+    let servers: Vec<&str> = match &custom {
+        Some(list) => list.iter().map(String::as_str).collect(),
+        None => servers.to_vec(),
+    };
     let servers = &servers[..servers.len().min(MAX_SERVERS)];
     let (rows, positions) = layout(servers.len());
     let filler = ItemStack::of("minecraft:gray_stained_glass_pane", 1)?

@@ -22,16 +22,21 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         }
         Ok(())
     })?;
-    load.on::<event::PlayerDropItem>().handle(|lobby, _, e| {
-        if !lobby.is_creative(e.player()) {
-            e.cancel();
-        }
+    // Items are never dropped, not even in creative mode.
+    load.on::<event::PlayerDropItem>().handle(|_, _, e| {
+        e.cancel();
         Ok(())
     })?;
     load.on::<event::EntityPickupItem>().handle(|lobby, _, e| {
         if lobby.is_player(e.entity()) && !lobby.is_creative(e.entity()) {
             e.cancel();
         }
+        Ok(())
+    })?;
+
+    // Nobody hits anybody: the attack itself is refused, so there is no knockback either.
+    load.on::<event::PlayerAttackEntity>().handle(|_, _, e| {
+        e.cancel();
         Ok(())
     })?;
 

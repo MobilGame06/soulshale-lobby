@@ -9,13 +9,16 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 ## Features
 
 - **Server navigator.** Players get a compass in the middle of the hotbar. A right click
-  opens a menu of the proxy's servers with live player counts. A click connects. Icons and
+  opens a menu of the proxy's servers with live player counts. A click connects. The menu
+  size adapts to the number of servers (3 to 6 rows). Two modes: `auto` lists every proxy
+  server, `custom` lists only the servers you name, in your order. Names, icons and
   descriptions are configurable per server, and the server you are on is highlighted.
 - **Lobby spawn.** Set it with `/setlobby`. Every player lands there on every join, not
   where they logged out. `/hub` and `/lobby` bring players back.
 - **Void rescue.** Players that fall below a configurable height return to the spawn.
-- **Lobby protection.** No breaking, placing, damage, hunger, item drops, pickups or natural
-  mob spawns (creative mode is exempt).
+- **Lobby protection.** No breaking, placing, damage, hunger, pickups or natural mob spawns
+  (creative mode is exempt from breaking, placing and pickups). Players cannot drop items or
+  hit each other, not even in creative mode.
 - **World rules.** No fire, explosions, redstone or trampling of farmland. Fixed time of day
   and clear weather.
 - **Double jump.** Double tap jump to launch forward and up, with particles and a sound.
@@ -46,6 +49,56 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 | `/server <name>` | everyone | connect to a server of the proxy (tab completion) |
 | `/setlobby` | permission `soulshale-lobby.setlobby` (operators by default) | set the lobby spawn |
 
+## Navigator
+
+The navigator lists the proxy's servers in a chest menu. Its mode is set in the
+`[navigator]` section of the config:
+
+- `mode = "auto"`: every server of the proxy, in the proxy's order. This is the default.
+- `mode = "custom"`: only the servers in `servers`, in that order. The names must match the
+  server names of the proxy. Up to 28 servers.
+
+Auto mode, the default:
+
+```toml
+[navigator]
+mode = "auto"
+```
+
+Custom mode, with the servers in the order they should appear:
+
+```toml
+[navigator]
+mode = "custom"
+servers = ["survival", "skyblock", "minigames", "creative"]
+
+[servers.survival]
+name = "<green><bold>Survival"
+icon = "minecraft:grass_block"
+description_en = "Classic survival"
+description_de = "Klassisches Survival"
+
+[servers.skyblock]
+name = "<aqua>Skyblock"
+icon = "minecraft:oak_sapling"
+```
+
+Each server can have an optional `[servers.<name>]` section with these keys:
+
+- `name`: the shown name, MiniMessage allowed (e.g. `"<green><bold>Survival"`).
+- `icon`: an item id (e.g. `minecraft:grass_block`).
+- `description_en`, `description_de`: the description shown in the English or German menu.
+
+The size of the menu follows the number of servers: rows = 2 + ceil(servers / 7), at least
+3 and at most 6 rows. The servers sit in the inner rows, at most 7 per row, each row
+centered. The first and last row and the outer columns are glass panes as a border.
+
+![Navigator with two servers](docs/images/navigator-auto-2-servers.png)
+![Navigator with nine servers](docs/images/navigator-auto-9-servers.png)
+![Navigator in custom mode with a tooltip](docs/images/navigator-custom.png)
+
+The images are illustrations of the layout, not in-game screenshots.
+
 ## Configuration
 
 `plugins/soulshale-lobby/config.toml`:
@@ -67,8 +120,13 @@ y = -20.0          # below this height players return to the spawn
 time = 6000        # fixed time of day in ticks, -1 leaves the time alone
 clear_weather = true
 
+[navigator]        # which servers the navigator lists
+mode = "auto"      # "auto": all proxy servers; "custom": only `servers`, in this order
+servers = ["lobby", "paper"]
+
 # Optional look of a server in the navigator, by its name in the proxy:
 [servers.paper]
+name = "<green>Paper survival"
 icon = "minecraft:grass_block"
 description_en = "Classic survival"
 description_de = "Klassisches Survival"

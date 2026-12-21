@@ -23,9 +23,18 @@ time = 6000
 # Keep the sky clear.
 clear_weather = true
 
-# Optional look of a server in the navigator, by its name in the proxy's config:
+# Which servers the navigator lists.
+[navigator]
+# "auto":   every server of the proxy, in the proxy's order.
+# "custom": only the servers in `servers`, in that order (proxy server names).
+mode = "auto"
+servers = ["lobby", "paper"]
+
+# Optional look of a server in the navigator, by its name in the proxy's config.
+# All keys are optional:
 #
 # [servers.paper]
+# name = "<green><bold>Survival"          # shown name, MiniMessage allowed
 # icon = "minecraft:grass_block"
 # description_en = "Classic survival"
 # description_de = "Klassisches Survival"
