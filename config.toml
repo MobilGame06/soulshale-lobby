@@ -1,0 +1,31 @@
+# Soulshale Lobby: the defaults, written to plugins/soulshale-lobby/config.toml on first start.
+# Change a value and restart (or `soulshale plugin reload soulshale-lobby` in development mode).
+
+# The lobby spawn. Set it by standing where you want it and running /setlobby.
+# Every player lands here on every join.
+[spawn]
+set = false
+world = "world"
+x = 0.0
+y = 64.0
+z = 0.0
+yaw = 0.0
+pitch = 0.0
+
+# Players that fall below this height are sent back to the lobby spawn.
+[void]
+y = -20.0
+
+# The lobby's world rules.
+[world]
+# Fixed time of day (ticks); -1 leaves the time alone.
+time = 6000
+# Keep the sky clear.
+clear_weather = true
+
+# Optional look of a server in the navigator, by its name in the proxy's config:
+#
+# [servers.paper]
+# icon = "minecraft:grass_block"
+# description_en = "Classic survival"
+# description_de = "Klassisches Survival"

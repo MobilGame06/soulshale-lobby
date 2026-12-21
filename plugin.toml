@@ -1,0 +1,7 @@
+id = "soulshale-lobby"
+name = "SoulshaleLobby"
+version = "0.1.0"
+api = "1.0"
+library = "soulshale_lobby"
+description = "Lobby plugin for a Soulshale server behind Velocity/BungeeCord"
+authors = ["MobilGame06"]

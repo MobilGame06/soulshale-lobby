@@ -1,0 +1,107 @@
+//! Messages in the player's language. English is the default, German follows the client's
+//! locale (`de_de`, `de_at`, ...).
+
+use std::collections::HashMap;
+
+use soulshale_plugin::prelude::*;
+
+use crate::state::{Lobby, PlayerId, lock, player_id};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Lang {
+    #[default]
+    En,
+    De,
+}
+
+impl Lang {
+    pub fn from_locale(locale: &str) -> Self {
+        if locale.to_ascii_lowercase().starts_with("de") { Self::De } else { Self::En }
+    }
+}
+
+/// Everything the plugin says to a player.
+#[derive(Clone, Copy, Debug)]
+pub enum Msg {
+    NavigatorTitle,
+    Joining,
+    Players,
+    ClickToJoin,
+    YouAreHere,
+    SpawnSet,
+    SpawnMissing,
+    SentToSpawn,
+    NoServer,
+}
+
+impl Msg {
+    /// The MiniMessage template; `{0}`, `{1}` are filled by [`text`].
+    const fn template(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::NavigatorTitle, _) => "<gold>Navigator",
+            (Self::Joining, Lang::En) => "<white>Connecting you to <yellow>{0}<white>...",
+            (Self::Joining, Lang::De) => "<white>Du wirst mit <yellow>{0}<white> verbunden...",
+            (Self::Players, Lang::En) => "<gray>Players: <white>{0}",
+            (Self::Players, Lang::De) => "<gray>Spieler: <white>{0}",
+            (Self::ClickToJoin, Lang::En) => "<yellow>Click to join",
+            (Self::ClickToJoin, Lang::De) => "<yellow>Klicke zum Beitreten",
+            (Self::YouAreHere, Lang::En) => "<green>You are here",
+            (Self::YouAreHere, Lang::De) => "<green>Hier bist du",
+            (Self::SpawnSet, Lang::En) => "<green>Lobby spawn set to <white>{0}<green>, <white>{1}<green>, <white>{2}",
+            (Self::SpawnSet, Lang::De) => "<green>Lobby-Spawn gesetzt auf <white>{0}<green>, <white>{1}<green>, <white>{2}",
+            (Self::SpawnMissing, Lang::En) => "<red>No lobby spawn is set yet. An operator can set it with /setlobby.",
+            (Self::SpawnMissing, Lang::De) => "<red>Es ist noch kein Lobby-Spawn gesetzt. Ein Operator kann ihn mit /setlobby setzen.",
+            (Self::SentToSpawn, Lang::En) => "<gray>Back at the lobby spawn.",
+            (Self::SentToSpawn, Lang::De) => "<gray>Zurueck am Lobby-Spawn.",
+            (Self::NoServer, Lang::En) => "<red>That server does not exist.",
+            (Self::NoServer, Lang::De) => "<red>Diesen Server gibt es nicht.",
+        }
+    }
+}
+
+/// Replaces `{0}`, `{1}`, ... in a template.
+pub fn fill(template: &str, args: &[&str]) -> String {
+    args.iter()
+        .enumerate()
+        .fold(template.to_owned(), |text, (i, arg)| text.replace(&format!("{{{i}}}"), arg))
+}
+
+/// A message as text, in a language.
+pub fn text(lang: Lang, msg: Msg, args: &[&str]) -> Text {
+    Text::mini(&fill(msg.template(lang), args))
+}
+
+/// The language of a player: its client locale, English until it is known.
+pub fn lang_of(lobby: &Lobby, player: Uuid) -> Lang {
+    lock(&lobby.languages).get(&player_id(player)).copied().unwrap_or_default()
+}
+
+pub fn register(load: &mut Load<Lobby>) -> Result<()> {
+    load.on::<event::PlayerLocaleChange>().handle(|lobby, _, e| {
+        let lang = Lang::from_locale(e.locale());
+        lock(&lobby.languages).insert(player_id(e.player()), lang);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Per-player languages.
+pub type Languages = HashMap<PlayerId, Lang>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn german_locales_are_german() {
+        assert_eq!(Lang::from_locale("de_DE"), Lang::De);
+        assert_eq!(Lang::from_locale("de_at"), Lang::De);
+        assert_eq!(Lang::from_locale("en_us"), Lang::En);
+        assert_eq!(Lang::from_locale(""), Lang::En);
+    }
+
+    #[test]
+    fn fills_placeholders() {
+        assert_eq!(fill("a {0} b {1} {0}", &["x", "y"]), "a x b y x");
+    }
+}

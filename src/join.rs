@@ -1,0 +1,48 @@
+//! What a player gets when it joins the lobby.
+
+use soulshale_plugin::abi;
+use soulshale_plugin::prelude::*;
+
+use crate::effects;
+use crate::proxy;
+use crate::state::Lobby;
+
+/// The hotbar slot of the compass (the middle one).
+const COMPASS_SLOT: &str = "hotbar.4";
+
+/// Every slot of a player's inventory in the names of `/item`.
+fn all_slots() -> impl Iterator<Item = String> {
+    (0..9)
+        .map(|i| format!("hotbar.{i}"))
+        .chain((0..27).map(|i| format!("container.{i}")))
+        .chain(["armor.head", "armor.chest", "armor.legs", "armor.feet", "weapon.offhand"].map(String::from))
+}
+
+/// The compass that opens the navigator.
+pub fn navigator_item() -> Result<ItemStack> {
+    ItemStack::of("minecraft:compass", 1)?.with_name(&text!("<gold>Navigator"))
+}
+
+pub fn register(load: &mut Load<Lobby>) -> Result<()> {
+    load.on::<event::PlayerJoin>().handle(|_, ctx, e| {
+        e.set_message(&Text::plain(""));
+        let player = ctx.player(e.player());
+        player.set_game_mode(i64::from(abi::game_mode::ADVENTURE))?;
+        player.set_may_fly(true)?;
+        player.set_food(20)?;
+        player.player().announce_channels(&[proxy::CHANNEL])?;
+        // Start from an empty inventory so the compass never stacks up.
+        let empty = ItemStack::of("minecraft:air", 1)?;
+        for slot in all_slots() {
+            player.entity().set_slot(&slot, &empty)?;
+        }
+        player.entity().set_slot(COMPASS_SLOT, &navigator_item()?)?;
+        let at = player.entity().location()?.pos;
+        effects::welcome(&player.player(), at)
+    })?;
+    load.on::<event::PlayerLeave>().handle(|lobby, _, e| {
+        lobby.forget(e.player());
+        Ok(())
+    })?;
+    Ok(())
+}
