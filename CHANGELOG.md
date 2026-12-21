@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+Release: one `.soul` package for Linux, Windows and macOS (x86_64 and aarch64) with checksums.
+
 First release, for Soulshale 0.1.0-beta.35 (Minecraft 26.4.1).
 
 - Server navigator: a compass opens a menu of the proxy's servers with live player counts,

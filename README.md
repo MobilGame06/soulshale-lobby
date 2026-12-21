@@ -34,9 +34,10 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
 ## Install
 
-1. Download the zip of your platform from the releases and unpack it into the server's
-   `plugins/` folder. The result is `plugins/soulshale-lobby/` with `plugin.toml` and the
-   library (`soulshale_lobby.dll` on Windows, `libsoulshale_lobby.so` on Linux).
+1. Download `soulshale-lobby-<version>.soul` from the [releases](../../releases) and put it
+   as it is into the server's `plugins/` folder. One package holds the plugin for Linux
+   (x86_64, aarch64), Windows (x86_64) and macOS (aarch64, x86_64). Check it against
+   `SHA256SUMS`.
 2. Start the server once. `plugins/soulshale-lobby/config.toml` is written with the defaults.
 3. Join as an operator, stand where players should arrive and run `/setlobby`.
 
@@ -218,5 +219,10 @@ Copy `plugin.toml` and the library into `plugins/soulshale-lobby/`.
 | `proxy.rs` | BungeeCord plugin message codec (unit tested) |
 | `settings.rs`, `state.rs` | config access and shared state |
 
-Releases: push a tag like `v0.1.0`; the workflow builds Windows and Linux zips and attaches
-them to a GitHub release. See `CHANGELOG.md`.
+Releases: update `version` in `plugin.toml` and `CHANGELOG.md`, then push a tag `v<version>`.
+The release workflow (the only workflow of the repository) checks that the tag matches the
+version, runs `cargo fmt --check`, clippy and the tests, builds the library for the five
+platforms (Linux through `cargo zigbuild` against glibc 2.28, like the server), packs them
+into `soulshale-lobby-<version>.soul` (`plugin.toml` plus `native/<target>/`) and publishes it
+with `SHA256SUMS`. Starting the workflow by hand is a dry run that only uploads the package as
+an artifact.
