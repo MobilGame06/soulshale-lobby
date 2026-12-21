@@ -73,7 +73,8 @@ The plugin is written for these situations:
   players keep their own flight.
 - **Compass.** It opens the menu on a right click only (not on a left click), also when you
   click a block, and the click does not open chests, doors or buttons. It cannot be moved,
-  swapped to the off hand or dropped (creative players may move it if `creative_build` is on).
+  swapped to the off hand or dropped, also not in creative mode: creative players cannot touch
+  its slot or the off hand and cannot copy the compass to another slot.
 - **Interaction.** Without creative building nobody can use blocks, armor stands, item frames,
   boats, minecarts, buckets or beds. Nobody drops items or hits others, even in creative mode.
 - **Messages.** Join and quit messages are hidden.

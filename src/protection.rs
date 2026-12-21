@@ -8,6 +8,19 @@ use soulshale_plugin::prelude::*;
 
 use crate::state::Lobby;
 
+/// The first hotbar slot and the off hand in the player inventory menu.
+const MENU_HOTBAR: i32 = 36;
+const MENU_OFFHAND: i32 = 45;
+
+/// Whether a creative inventory change must be refused: the compass slot and the off hand keep
+/// their item, the compass appears nowhere else, and stacks are never thrown away.
+fn guards_creative_slot(slot: i32, compass_slot: i64, holds_compass: bool) -> bool {
+    slot < 0
+        || slot == MENU_OFFHAND
+        || i64::from(slot) == i64::from(MENU_HOTBAR) + compass_slot
+        || holds_compass
+}
+
 /// Creative players may build and pick up items if the config says so.
 fn creative_may_build(lobby: &Lobby, player: Uuid) -> bool {
     lobby.settings.creative_build() && lobby.is_creative(player)
@@ -89,6 +102,17 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         Ok(())
     })?;
 
+    // Creative players set slots without a click: the compass stays where it is.
+    load.on::<event::InventoryCreative>()
+        .handle(|lobby, _, e| {
+            let item = e.item();
+            let holds_compass = !item.is_empty() && item.kind()? == lobby.compass;
+            if guards_creative_slot(e.slot(), lobby.settings.compass_slot(), holds_compass) {
+                e.cancel();
+            }
+            Ok(())
+        })?;
+
     // Nobody hits anybody: the attack itself is refused, so there is no knockback either.
     load.on::<event::PlayerAttackEntity>().handle(|_, _, e| {
         e.cancel();
@@ -118,4 +142,20 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         Ok(())
     })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creative_cannot_move_the_compass() {
+        // Hotbar slot 4 is menu slot 40; other hotbar and main slots stay free.
+        assert!(guards_creative_slot(40, 4, false));
+        assert!(!guards_creative_slot(36, 4, false));
+        assert!(!guards_creative_slot(20, 4, false));
+        assert!(guards_creative_slot(MENU_OFFHAND, 4, false));
+        assert!(guards_creative_slot(-1, 4, false));
+        assert!(guards_creative_slot(20, 4, true));
+    }
 }
