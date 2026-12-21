@@ -10,11 +10,13 @@ use crate::proxy::{self, Reply};
 use crate::spawn;
 use crate::state::{Lobby, lock, player_id};
 
-const ROWS: u32 = 6;
-const SLOTS: usize = (ROWS * 9) as usize;
-const MENU_TYPE: &str = "minecraft:generic_9x6";
-/// Every slot of the menu is a button or filler: no click or drag changes it.
-const LOCKED: LockedSlots = LockedSlots::top(ROWS * 9);
+/// Servers per row: the outer columns stay a border.
+const PER_ROW: usize = 7;
+const MIN_ROWS: u32 = 3;
+const MAX_ROWS: u32 = 6;
+/// What fits in the largest menu: its inner rows.
+const MAX_SERVERS: usize = PER_ROW * (MAX_ROWS as usize - 2);
+const MENU_PREFIX: &str = "minecraft:generic_9x";
 /// Icons of servers without one in the config; picked by name, so a server keeps its icon.
 const ICONS: &[&str] = &[
     "minecraft:diamond_sword",
@@ -35,8 +37,36 @@ const ICONS: &[&str] = &[
     "minecraft:clock",
 ];
 
+/// The rows of a navigator menu type, if it is one.
+fn rows_of(menu_type: &str) -> Option<u32> {
+    let rows: u32 = menu_type.strip_prefix(MENU_PREFIX)?.parse().ok()?;
+    (MIN_ROWS..=MAX_ROWS).contains(&rows).then_some(rows)
+}
+
 fn is_navigator(flags: u32, menu_type: &str) -> bool {
-    flags & abi::events::menu_flag::PLUGIN != 0 && menu_type == MENU_TYPE
+    flags & abi::events::menu_flag::PLUGIN != 0 && rows_of(menu_type).is_some()
+}
+
+/// Every slot of the menu is a button or filler: no click or drag changes it.
+fn locked(menu_type: &str) -> LockedSlots {
+    LockedSlots::top(rows_of(menu_type).unwrap_or(MAX_ROWS) * 9)
+}
+
+/// The menu size for `count` servers and the slot of each: a border around centered rows.
+fn layout(count: usize) -> (u32, Vec<u32>) {
+    let count = count.min(MAX_SERVERS);
+    let inner = count.div_ceil(PER_ROW).max(1);
+    let rows = u32::try_from(inner).unwrap_or(MAX_ROWS - 2) + 2;
+    let mut slots = Vec::with_capacity(count);
+    for row in 0..inner {
+        let in_row = (count - row * PER_ROW).min(PER_ROW);
+        let start = 1 + (PER_ROW - in_row) / 2;
+        for column in 0..in_row {
+            let slot = (row + 1) * 9 + start + column;
+            slots.push(u32::try_from(slot).unwrap_or(0));
+        }
+    }
+    (rows.clamp(MIN_ROWS, MAX_ROWS), slots)
 }
 
 /// The icon of a server: the configured one, else a stable pick; the lobby is a compass.
@@ -94,25 +124,22 @@ pub fn request(lobby: &Lobby, player: Uuid) -> Result<()> {
 /// Opens the navigator for a player and asks for the player counts.
 fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     let lang = lang_of(lobby, player);
+    let servers = &servers[..servers.len().min(MAX_SERVERS)];
+    let (rows, positions) = layout(servers.len());
     let filler = ItemStack::of("minecraft:gray_stained_glass_pane", 1)?
         .with(&ItemMeta::new().name(Text::plain(" ")).hide_tooltip())?;
-    let mut menu = Menu::chest(ROWS, text(lang, Msg::NavigatorTitle, &[]));
-    for slot in 0..ROWS * 9 {
+    let mut menu = Menu::chest(rows, text(lang, Msg::NavigatorTitle, &[]));
+    for slot in 0..rows * 9 {
         menu = menu.set(slot, filler.try_clone()?);
     }
     let mut slots = HashMap::new();
-    for (index, name) in servers.iter().take(SLOTS).enumerate() {
+    for (slot, name) in positions.iter().zip(servers) {
         let count = lock(&lobby.network).players.get(*name).copied();
-        let slot = u32::try_from(index).unwrap_or(0);
-        menu = menu.set(slot, server_item(lobby, lang, name, count)?);
-        slots.insert(i32::try_from(index).unwrap_or(0), (*name).to_owned());
+        menu = menu.set(*slot, server_item(lobby, lang, name, count)?);
+        slots.insert(i32::try_from(*slot).unwrap_or(0), (*name).to_owned());
     }
     lock(&lobby.menus).insert(player_id(player), slots);
-    let names: Vec<String> = servers
-        .iter()
-        .take(SLOTS)
-        .map(|name| (*name).to_owned())
-        .collect();
+    let names: Vec<String> = servers.iter().map(|name| (*name).to_owned()).collect();
     // The answer of the proxy arrives from the network: the menu opens on the player's owner.
     spawn::on_player(player, move |ctx| {
         let p = ctx.player(player);
@@ -187,7 +214,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     // The menu is locked; a click on a server connects to it.
     load.on::<event::InventoryDrag>().handle(|_, _, e| {
         if is_navigator(e.flags(), e.menu_type()) {
-            LOCKED.guard_drag(e);
+            locked(e.menu_type()).guard_drag(e);
         }
         Ok(())
     })?;
@@ -195,7 +222,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         if !is_navigator(e.flags(), e.menu_type()) {
             return Ok(());
         }
-        LOCKED.guard_click(e);
+        locked(e.menu_type()).guard_click(e);
         let server = lock(&lobby.menus)
             .get(&player_id(e.player()))
             .and_then(|slots| slots.get(&e.slot()).cloned());
@@ -223,8 +250,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_type_matches_the_rows() {
-        assert_eq!(MENU_TYPE, format!("minecraft:generic_9x{ROWS}"));
-        assert_eq!(SLOTS, 54);
+    fn menu_size_follows_the_server_count() {
+        assert_eq!(layout(1).0, 3);
+        assert_eq!(layout(7).0, 3);
+        assert_eq!(layout(8).0, 4);
+        assert_eq!(layout(21).0, 5);
+        assert_eq!(layout(22).0, 6);
+        assert_eq!(layout(99), layout(MAX_SERVERS));
+    }
+
+    #[test]
+    fn servers_are_centered_inside_the_border() {
+        assert_eq!(layout(1).1, vec![13]);
+        assert_eq!(layout(3).1, vec![12, 13, 14]);
+        assert_eq!(layout(7).1, (10..17).collect::<Vec<_>>());
+        let (rows, slots) = layout(MAX_SERVERS);
+        assert!(
+            slots
+                .iter()
+                .all(|s| s % 9 != 0 && s % 9 != 8 && *s < rows * 9 - 9)
+        );
+    }
+
+    #[test]
+    fn only_navigator_menu_types_are_recognized() {
+        assert_eq!(rows_of("minecraft:generic_9x4"), Some(4));
+        assert_eq!(rows_of("minecraft:generic_9x1"), None);
+        assert_eq!(rows_of("minecraft:hopper"), None);
     }
 }
