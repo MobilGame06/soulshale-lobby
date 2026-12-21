@@ -227,7 +227,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             e.cancel();
         }
         let item = e.item();
-        if item.is_empty() || item.kind()? != lobby.compass {
+        if item.is_empty() || !item.kind().is_ok_and(|kind| kind == lobby.compass) {
             return Ok(());
         }
         request(lobby, e.player())

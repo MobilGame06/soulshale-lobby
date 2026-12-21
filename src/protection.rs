@@ -106,7 +106,9 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     load.on::<event::InventoryCreative>()
         .handle(|lobby, _, e| {
             let item = e.item();
-            let holds_compass = !item.is_empty() && item.kind()? == lobby.compass;
+            // This event may run where the item cannot be read: then only the slots protect.
+            let holds_compass =
+                !item.is_empty() && item.kind().is_ok_and(|kind| kind == lobby.compass);
             if guards_creative_slot(e.slot(), lobby.settings.compass_slot(), holds_compass) {
                 e.cancel();
             }
