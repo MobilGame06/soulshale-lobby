@@ -48,6 +48,7 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 | `/navigator` | everyone | open the server menu without the compass |
 | `/server <name>` | everyone | connect to a server of the proxy (tab completion) |
 | `/setlobby` | permission `soulshale-lobby.setlobby` (operators by default) | set the lobby spawn |
+| `/lobbyreload` | permission `soulshale-lobby.reload` (operators by default) | read `config.toml` again without a restart; an invalid file keeps the old values |
 
 ## Navigator
 
@@ -141,8 +142,8 @@ description_de = "Klassisches Survival"
 ```
 
 Servers without an entry get a stable icon picked from their name; the server named
-`lobby` is a compass. Changes need a restart (or `soulshale plugin reload soulshale-lobby`
-with `plugins.development = true`).
+`lobby` is a compass. Apply changes with `/lobbyreload`. The spawn is saved by `/setlobby` itself; edit the
+file only while the server is stopped or reload afterwards.
 
 ## Known limits
 

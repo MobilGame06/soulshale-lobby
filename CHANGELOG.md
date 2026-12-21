@@ -14,5 +14,6 @@ First release, for Soulshale 0.1.0-beta.35 (Minecraft 26.4.1).
 - World rules: no fire, explosions, redstone, trampling; fixed time and clear weather.
 - Double jump with particles and sound; strength configurable or off.
 - Configurable compass slot, creative building and effects.
+- `/lobbyreload` reads the config again.
 - Commands `/navigator`, `/server <name>` with tab completion.
 - German and English messages by client locale.

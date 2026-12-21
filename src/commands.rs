@@ -1,16 +1,18 @@
-//! Commands: `/hub`, `/lobby`, `/navigator`, `/server <name>` and `/setlobby`.
+//! Commands: `/hub`, `/lobby`, `/navigator`, `/server <name>`, `/setlobby` and `/lobbyreload`.
 
 use soulshale_plugin::prelude::*;
 
-use crate::lang::{Msg, lang_of, text};
+use crate::lang::{Lang, Msg, lang_of, text};
 use crate::navigator;
 use crate::spawn;
 use crate::state::{Lobby, lock};
 
 const SET_LOBBY: &str = "soulshale-lobby.setlobby";
+const RELOAD: &str = "soulshale-lobby.reload";
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     load.permission(SET_LOBBY, PermissionDefault::Op)?;
+    load.permission(RELOAD, PermissionDefault::Op)?;
 
     // /hub and /lobby: back to the lobby spawn.
     for name in ["hub", "lobby"] {
@@ -55,6 +57,24 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
                     Ok(1)
                 }),
         ),
+    )?;
+
+    // /lobbyreload: read config.toml again, from the console or in game.
+    load.command(
+        Command::<Lobby>::literal("lobbyreload")
+            .requires(RELOAD)
+            .executes(|lobby, _, inv| {
+                let lang = inv
+                    .player()
+                    .map_or_else(|_| Lang::default(), |player| lang_of(lobby, player.uuid()));
+                // The host logs what is wrong with the file.
+                if lobby.settings.reload().is_err() {
+                    inv.reply(&text(lang, Msg::ReloadFailed, &[]))?;
+                    return Ok(0);
+                }
+                inv.reply(&text(lang, Msg::Reloaded, &[]))?;
+                Ok(1)
+            }),
     )?;
 
     // /setlobby: the place every player lands on join.

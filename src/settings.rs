@@ -34,6 +34,11 @@ impl Settings {
         }))
     }
 
+    /// Reads `config.toml` again. An invalid file is an error and the old values stay.
+    pub fn reload(&self) -> Result<()> {
+        soulshale_plugin::raw::data::config_load(DEFAULTS)
+    }
+
     /// Makes a place the lobby spawn and saves it.
     pub fn set_spawn(&self, at: &abi::Location) -> Result<()> {
         let c = &self.0;

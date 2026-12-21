@@ -36,6 +36,8 @@ pub enum Msg {
     SpawnMissing,
     SentToSpawn,
     NoServer,
+    Reloaded,
+    ReloadFailed,
 }
 
 impl Msg {
@@ -67,6 +69,14 @@ impl Msg {
             (Self::SentToSpawn, Lang::De) => "<gray>Zurück am Lobby-Spawn.",
             (Self::NoServer, Lang::En) => "<red>That server does not exist.",
             (Self::NoServer, Lang::De) => "<red>Diesen Server gibt es nicht.",
+            (Self::Reloaded, Lang::En) => "<green>Config reloaded.",
+            (Self::Reloaded, Lang::De) => "<green>Config neu geladen.",
+            (Self::ReloadFailed, Lang::En) => {
+                "<red>The config is invalid, the old values stay. See the server log."
+            }
+            (Self::ReloadFailed, Lang::De) => {
+                "<red>Die Config ist ungültig, die alten Werte bleiben. Siehe Server-Log."
+            }
         }
     }
 }
