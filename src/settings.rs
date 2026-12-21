@@ -92,6 +92,25 @@ impl Settings {
         self.0.bool_or("protection.creative_build", true)
     }
 
+    /// Whether the vanilla "joined the game" message shows.
+    pub fn show_join_message(&self) -> bool {
+        self.0.bool_or("messages.join", false)
+    }
+
+    /// Whether the vanilla "left the game" message shows.
+    pub fn show_quit_message(&self) -> bool {
+        self.0.bool_or("messages.quit", false)
+    }
+
+    /// The private welcome message of a language (`en` or `de`), if there is one.
+    pub fn welcome(&self, language: &str) -> Option<String> {
+        Some(
+            self.0
+                .string_or(&format!("messages.welcome_{language}"), ""),
+        )
+        .filter(|text| !text.is_empty())
+    }
+
     /// The hotbar slot (0-8) of the navigator compass.
     pub fn compass_slot(&self) -> i64 {
         self.0.int("join.compass_slot").unwrap_or(4).clamp(0, 8)

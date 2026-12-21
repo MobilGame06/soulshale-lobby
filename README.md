@@ -77,7 +77,8 @@ The plugin is written for these situations:
   its slot or the off hand and cannot copy the compass to another slot.
 - **Interaction.** Without creative building nobody can use blocks, armor stands, item frames,
   boats, minecarts, buckets or beds. Nobody drops items or hits others, even in creative mode.
-- **Messages.** Join and quit messages are hidden.
+- **Messages.** Join and quit messages are hidden by default (`[messages] join` and `quit`).
+  An optional private welcome message per language can be set.
 - **Players that leave.** Menus, cooldowns and languages of a player are forgotten at once.
 
 ## Navigator
@@ -155,6 +156,12 @@ vertical = 1.0
 
 [protection]
 creative_build = true   # creative players may build and pick up; nobody can drop or hit
+
+[messages]
+join = false       # vanilla "joined the game" message
+quit = false       # vanilla "left the game" message
+welcome_en = ""    # private welcome message (MiniMessage) per language, empty for none
+welcome_de = ""
 
 [effects]
 enabled = true     # particles and sounds

@@ -39,6 +39,15 @@ vertical = 1.0
 # Players in creative mode may build and pick up items. Nobody can drop items or hit others.
 creative_build = true
 
+# Chat messages.
+[messages]
+# Show the vanilla "joined the game" and "left the game" messages to everyone.
+join = false
+quit = false
+# A private message for the joining player (MiniMessage), per language; empty for none.
+welcome_en = ""
+welcome_de = ""
+
 # Particles and sounds (double jump, join, navigator).
 [effects]
 enabled = true

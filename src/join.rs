@@ -4,6 +4,7 @@ use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
 
 use crate::effects;
+use crate::lang::{Lang, lang_of};
 use crate::proxy;
 use crate::state::{Lobby, lock, player_id};
 
@@ -31,7 +32,9 @@ pub fn navigator_item() -> Result<ItemStack> {
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     load.on::<event::PlayerJoin>().handle(|lobby, ctx, e| {
-        e.set_message(&Text::plain(""));
+        if !lobby.settings.show_join_message() {
+            e.set_message(&Text::plain(""));
+        }
         lock(&lobby.online).insert(player_id(e.player()));
         let player = ctx.player(e.player());
         player.set_game_mode(i64::from(abi::game_mode::ADVENTURE))?;
@@ -46,13 +49,23 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         let slot = format!("hotbar.{}", lobby.settings.compass_slot());
         player.entity().set_slot(&slot, &navigator_item()?)?;
         let at = player.entity().location()?.pos;
+        let language = if lang_of(lobby, e.player()) == Lang::De {
+            "de"
+        } else {
+            "en"
+        };
+        if let Some(welcome) = lobby.settings.welcome(language) {
+            player.player().send(Text::mini(&welcome))?;
+        }
         if lobby.settings.effects_enabled() {
             effects::welcome(&player.player(), at)?;
         }
         Ok(())
     })?;
     load.on::<event::PlayerLeave>().handle(|lobby, _, e| {
-        e.set_message(&Text::plain(""));
+        if !lobby.settings.show_quit_message() {
+            e.set_message(&Text::plain(""));
+        }
         lobby.forget(e.player());
         Ok(())
     })?;
