@@ -24,6 +24,12 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 - **Double jump.** Double tap jump to launch forward and up, with particles and a sound.
 - **Languages.** German and English, chosen by the player's client language.
 
+## Plugin directory
+
+This is a native Soulshale plugin (`plugin.toml`, `.soul` package) for the
+[Soulshale plugin directory](https://soulshale.org/plugins). The directory lists public
+GitHub repositories that carry the topic `soulshale-plugin`; moderators approve the listing.
+
 ## Requirements
 
 - Soulshale `0.1.0-beta.35` (Minecraft `26.4.1`) with plugins enabled (the default).

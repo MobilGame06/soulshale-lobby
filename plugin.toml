@@ -5,3 +5,5 @@ api = "1.0"
 library = "soulshale_lobby"
 description = "Lobby plugin for a Soulshale server behind Velocity/BungeeCord"
 authors = ["MobilGame06"]
+website = "https://github.com/MobilGame06/soulshale-lobby"
+uses = ["files"]
