@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use soulshale_plugin::prelude::*;
+use soulshale_plugin::services;
 
 use crate::lang::Languages;
 use crate::settings::Settings;
@@ -52,7 +53,26 @@ pub struct Network {
     pub players: HashMap<String, i32>,
 }
 
+/// Whether a text may hold a placeholder, `%name%` or `{name}`.
+fn may_hold_placeholder(text: &str) -> bool {
+    text.contains('%') || (text.contains('{') && text.contains('}'))
+}
+
 impl Lobby {
+    /// Replaces the placeholders of `text` for a player through the host's placeholder service.
+    ///
+    /// Optional: with no provider (for example without soulshale-placeholders) and with the
+    /// setting off, the text stays as it is, and so does every placeholder nobody answers.
+    pub fn resolve(&self, player: Uuid, text: &str) -> String {
+        if !self.settings.placeholders_enabled() || !may_hold_placeholder(text) {
+            return text.to_owned();
+        }
+        let who = Some(player);
+        services::resolve_placeholders(who, text)
+            .and_then(|done| services::resolve_bracket_placeholders(who, &done))
+            .unwrap_or_else(|_| text.to_owned())
+    }
+
     pub fn new(compass: Key, settings: Settings) -> Self {
         Self {
             settings,

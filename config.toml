@@ -48,6 +48,13 @@ quit = false
 welcome_en = ""
 welcome_de = ""
 
+# Placeholders in the welcome message and in the navigator's server names and descriptions:
+# %player_name%, %server_online%, {perms_prefix}, ... They are resolved by whatever placeholder
+# provider is installed (for example soulshale-placeholders, optional). Without a provider the
+# text stays as written. Provider values are read as MiniMessage.
+[placeholders]
+enabled = true
+
 # Particles and sounds (double jump, join, navigator).
 [effects]
 enabled = true

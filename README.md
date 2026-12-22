@@ -170,6 +170,9 @@ quit = false       # vanilla "left the game" message
 welcome_en = ""    # private welcome message (MiniMessage) per language, empty for none
 welcome_de = ""
 
+[placeholders]
+enabled = true     # resolve %player_name%, {perms_prefix}, ... in the welcome message and navigator texts
+
 [effects]
 enabled = true     # particles and sounds
 

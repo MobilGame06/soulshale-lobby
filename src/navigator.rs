@@ -91,11 +91,18 @@ fn icon_for(lobby: &Lobby, server: &str) -> String {
 }
 
 /// The button of a server; `count` is `None` until the proxy has answered.
-fn server_item(lobby: &Lobby, lang: Lang, server: &str, count: Option<i32>) -> Result<ItemStack> {
+fn server_item(
+    lobby: &Lobby,
+    player: Uuid,
+    lang: Lang,
+    server: &str,
+    count: Option<i32>,
+) -> Result<ItemStack> {
     let here = lock(&lobby.network).current.as_deref() == Some(server);
     let language = if lang == Lang::De { "de" } else { "en" };
     let mut lore = Vec::new();
     if let Some(description) = lobby.settings.server_description(server, language) {
+        let description = lobby.resolve(player, &description);
         lore.push(Text::mini(&format!("<gray>{description}")));
         lore.push(Text::plain(""));
     }
@@ -112,7 +119,9 @@ fn server_item(lobby: &Lobby, lang: Lang, server: &str, count: Option<i32>) -> R
         &[],
     ));
     let meta = ItemMeta::new()
-        .name(Text::mini(&lobby.settings.server_name(server)))
+        .name(Text::mini(
+            &lobby.resolve(player, &lobby.settings.server_name(server)),
+        ))
         .lore(lore)
         .glint(here);
     ItemStack::of(&icon_for(lobby, server), 1)?.with(&meta)
@@ -167,7 +176,7 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     let mut slots = HashMap::new();
     for (slot, name) in positions.iter().zip(servers) {
         let count = lock(&lobby.network).players.get(*name).copied();
-        menu = menu.set(*slot, server_item(lobby, lang, name, count)?);
+        menu = menu.set(*slot, server_item(lobby, player, lang, name, count)?);
         slots.insert(i32::try_from(*slot).unwrap_or(0), (*name).to_owned());
     }
     let menus = Arc::clone(&lobby.menus);
@@ -205,7 +214,7 @@ fn show_count(lobby: &Lobby, player: Uuid, server: &str, count: i32) -> Result<(
                 .map(|(slot, _)| *slot)
         });
     let Some(slot) = slot else { return Ok(()) };
-    let item = server_item(lobby, lang_of(lobby, player), server, Some(count))?;
+    let item = server_item(lobby, player, lang_of(lobby, player), server, Some(count))?;
     let slot = u32::try_from(slot).unwrap_or(0);
     // The player may have closed the menu meanwhile: nothing to refresh then.
     spawn::on_player(player, move |ctx| {

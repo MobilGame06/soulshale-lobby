@@ -55,6 +55,7 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             "en"
         };
         if let Some(welcome) = lobby.settings.welcome(language) {
+            let welcome = lobby.resolve(e.player(), &welcome);
             player.player().send(Text::mini(&welcome))?;
         }
         if lobby.settings.effects_enabled() {

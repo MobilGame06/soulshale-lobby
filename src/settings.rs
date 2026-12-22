@@ -111,6 +111,12 @@ impl Settings {
         .filter(|text| !text.is_empty())
     }
 
+    /// Whether placeholders (`%player_name%`, `{server_online}`) in the welcome message and the
+    /// navigator texts are resolved through the host's placeholder service.
+    pub fn placeholders_enabled(&self) -> bool {
+        self.0.bool_or("placeholders.enabled", true)
+    }
+
     /// The hotbar slot (0-8) of the navigator compass.
     pub fn compass_slot(&self) -> i64 {
         self.0.int("join.compass_slot").unwrap_or(4).clamp(0, 8)
