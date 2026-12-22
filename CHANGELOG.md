@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Optional placeholder support: `%name%` and `{name}` in the welcome message and in the navigator's server names and descriptions are resolved through the host's placeholder service, so any installed provider (for example soulshale-placeholders) works. No dependency: without a provider the text stays as written. `[placeholders] enabled` switches it off.
 
