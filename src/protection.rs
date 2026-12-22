@@ -6,7 +6,7 @@
 
 use soulshale_plugin::prelude::*;
 
-use crate::state::Lobby;
+use crate::state::{Lobby, lock, player_id};
 
 /// The first hotbar slot and the off hand in the player inventory menu.
 const MENU_HOTBAR: i32 = 36;
@@ -19,6 +19,12 @@ fn guards_creative_slot(slot: i32, compass_slot: i64, holds_compass: bool) -> bo
         || slot == MENU_OFFHAND
         || i64::from(slot) == i64::from(MENU_HOTBAR) + compass_slot
         || holds_compass
+}
+
+/// Whether a food level change must be refused: all of them, except the one the plugin sets
+/// itself when a player joins.
+fn food_change_refused(set_by_plugin: bool) -> bool {
+    !set_by_plugin
 }
 
 /// Creative players may build and pick up items if the config says so.
@@ -129,8 +135,10 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         Ok(())
     })?;
     load.on::<event::PlayerFoodLevelChange>()
-        .handle(|_, _, e| {
-            e.cancel();
+        .handle(|lobby, _, e| {
+            if food_change_refused(lock(&lobby.own_food).contains(&player_id(e.player()))) {
+                e.cancel();
+            }
             Ok(())
         })?;
 
@@ -149,6 +157,12 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_plugins_own_food_change_passes() {
+        assert!(food_change_refused(false));
+        assert!(!food_change_refused(true));
+    }
 
     #[test]
     fn creative_cannot_move_the_compass() {

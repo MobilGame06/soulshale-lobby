@@ -42,6 +42,9 @@ pub struct Lobby {
     pub online: Mutex<HashSet<PlayerId>>,
     /// The client language of every player.
     pub languages: Mutex<Languages>,
+    /// Players whose food level the plugin itself is setting right now: the change event this
+    /// causes must pass the protection that cancels every other one.
+    pub own_food: Arc<Mutex<HashSet<PlayerId>>>,
 }
 
 /// The proxy's servers as last reported.
@@ -85,6 +88,7 @@ impl Lobby {
             creative: Mutex::default(),
             online: Mutex::default(),
             languages: Mutex::default(),
+            own_food: Arc::default(),
         }
     }
 
@@ -121,6 +125,7 @@ impl Lobby {
         lock(&self.creative).remove(&id);
         lock(&self.languages).remove(&id);
         lock(&self.online).remove(&id);
+        lock(&self.own_food).remove(&id);
     }
 }
 

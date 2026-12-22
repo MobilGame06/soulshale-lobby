@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the warning `Plugin soulshale-lobby was called again while in a call (an event handler)` on join. The join handler set the game mode, flight, food and inventory directly, and each of these fires an event the plugin handles itself, which the host drops while the handler runs. They now run as a task on the player's owner right after the join handler, so the plugin's own handlers see these events normally. The food change the plugin sets itself is let through the hunger protection.
+
 ## 1.1.0
 
 - Optional placeholder support: `%name%` and `{name}` in the welcome message and in the navigator's server names and descriptions are resolved through the host's placeholder service, so any installed provider (for example soulshale-placeholders) works. No dependency: without a provider the text stays as written. `[placeholders] enabled` switches it off.
