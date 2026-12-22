@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - Fixed the warning `Plugin soulshale-lobby was called again while in a call (an event handler)` on join. The join handler set the game mode, flight, food and inventory directly, and each of these fires an event the plugin handles itself, which the host drops while the handler runs. They now run as a task on the player's owner right after the join handler, so the plugin's own handlers see these events normally. The food change the plugin sets itself is let through the hunger protection.
 
