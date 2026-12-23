@@ -3,8 +3,8 @@
 A lobby plugin for a [Soulshale](https://soulshale.org) server that sits behind a
 Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
-**Version 1.0.0**, built against Soulshale `0.1.0-beta.35` for Minecraft
-`26.4.1`. Soulshale's plugin API is stable at major version 1; the plugin needs API `1.0`.
+**Version 1.1.2**, built against Soulshale `0.1.0-beta.37` for Minecraft
+`26.4.1`; it needs beta.37 or newer. Soulshale's plugin API is stable at major version 1; the plugin needs API `1.0`.
 
 ## Features
 
@@ -15,6 +15,8 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
   descriptions are configurable per server, and the server you are on is highlighted.
 - **Lobby spawn.** Set it with `/setlobby`. Every player lands there on every join, not
   where they logged out. `/hub` and `/lobby` bring players back.
+- **Respawn at the spawn.** Players that die, leave the End or would respawn at a bed or
+  respawn anchor come back at the lobby spawn (`spawn.respawn_at_spawn`, on by default).
 - **Void rescue.** Players that fall below a configurable height return to the spawn.
 - **Lobby protection.** No breaking, placing, damage, hunger, pickups or natural mob spawns
   (creative mode is exempt from breaking, placing and pickups). Players cannot drop items or
@@ -32,7 +34,7 @@ GitHub repositories that carry the topic `soulshale-plugin`; moderators approve 
 
 ## Requirements
 
-- Soulshale `0.1.0-beta.35` (Minecraft `26.4.1`) with plugins enabled (the default).
+- Soulshale `0.1.0-beta.37` or newer (Minecraft `26.4.1`) with plugins enabled (the default).
 - A proxy that answers the BungeeCord plugin message channel. Velocity does by default
   (`bungee-plugin-message-channel = true` in `velocity.toml`). Backend and proxy must forward
   player information, for Velocity `player-info-forwarding-mode = "modern"` and the proxy's
@@ -72,7 +74,8 @@ The plugin is written for these situations:
   seconds per player.
 - **No spawn or a deleted world.** Without `/setlobby`, or when the world of the spawn no
   longer exists, players spawn normally and the void rescue does nothing; `/hub` says that no
-  spawn is set.
+  spawn is set. The respawn handler does nothing then either, and with
+  `respawn_at_spawn = false` the server decides where players respawn.
 - **Custom list.** Duplicate names (any case) are listed once, servers that the proxy does not
   know simply fail to connect with the proxy's own message, and more than 28 servers are cut
   off.
@@ -145,6 +148,7 @@ y = 64.0
 z = 0.0
 yaw = 0.0
 pitch = 0.0
+respawn_at_spawn = true  # respawn (death, End exit, bed, anchor) at the lobby spawn
 
 [void]
 y = -20.0          # below this height players return to the spawn
@@ -217,7 +221,7 @@ Copy `plugin.toml` and the library into `plugins/soulshale-lobby/`.
 | Module | Job |
 |---|---|
 | `join.rs` | adventure mode, empty inventory, compass, welcome effect |
-| `spawn.rs` | lobby spawn on every join, void rescue |
+| `spawn.rs` | lobby spawn on every join and respawn, void rescue |
 | `navigator.rs` | server menu with live player counts, connect on click |
 | `commands.rs` | `/hub`, `/lobby`, `/navigator`, `/server`, `/setlobby` |
 | `protection.rs` | no breaking, placing, damage, hunger, drops, mobs |

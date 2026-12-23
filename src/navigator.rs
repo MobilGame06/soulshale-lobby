@@ -162,6 +162,10 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
         None => servers.to_vec(),
     };
     let servers = &servers[..servers.len().min(MAX_SERVERS)];
+    // The proxy's answer can arrive after the player left.
+    if !lobby.is_player(player) {
+        return Ok(());
+    }
     if servers.is_empty() {
         return Player::new(player).send(text(lang, Msg::NoServers, &[]));
     }
@@ -184,7 +188,10 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     // The answer of the proxy arrives from the network: the menu opens on the player's owner.
     spawn::on_player(player, move |ctx| {
         let p = ctx.player(player);
-        p.open(&menu)?;
+        // A player that left meanwhile has nothing to open: not an error.
+        if p.open(&menu).is_err() {
+            return Ok(());
+        }
         // After opening: the close of a navigator that was open before must not drop these.
         lock(&menus).insert(player_id(player), slots);
         if effects {
@@ -266,6 +273,8 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         })?;
 
     // A closed navigator no longer receives count updates (they would hit the next menu).
+    // A menu closed because its player left fires this before `PlayerLeave`: the handler only
+    // forgets plugin state and calls nothing on the player, and `forget` is safe to run twice.
     load.on::<event::InventoryClose>().handle(|lobby, _, e| {
         if is_navigator(e.flags(), e.menu_type()) {
             lock(&lobby.menus).remove(&player_id(e.player()));

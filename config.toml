@@ -4,6 +4,9 @@
 # The lobby spawn. Set it by standing where you want it and running /setlobby.
 # Every player lands here on every join.
 [spawn]
+# Players that die, leave the End or would respawn at a bed or respawn anchor come back at the
+# lobby spawn too. Needs Soulshale 0.1.0-beta.37 or newer; false leaves the respawn to the server.
+respawn_at_spawn = true
 set = false
 world = "world"
 x = 0.0

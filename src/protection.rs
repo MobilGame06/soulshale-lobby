@@ -134,7 +134,9 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         }
         Ok(())
     })?;
+    // Nested: the join sets the food level from a task of this plugin ([`Lobby::own_food`]).
     load.on::<event::PlayerFoodLevelChange>()
+        .nested()
         .handle(|lobby, _, e| {
             if food_change_refused(lock(&lobby.own_food).contains(&player_id(e.player()))) {
                 e.cancel();

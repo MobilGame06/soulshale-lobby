@@ -54,6 +54,12 @@ impl Settings {
         c.save()
     }
 
+    /// Whether players respawn (after a death, out of the End, at a bed or anchor) at the lobby
+    /// spawn.
+    pub fn respawn_at_spawn(&self) -> bool {
+        self.0.bool_or("spawn.respawn_at_spawn", true)
+    }
+
     /// The height below which players are sent back to the spawn.
     pub fn void_y(&self) -> f64 {
         self.0.float("void.y").unwrap_or(-20.0)
@@ -178,6 +184,15 @@ fn parse_list(toml: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn respawn_at_spawn_is_on_in_the_defaults() {
+        let line = DEFAULTS
+            .lines()
+            .find(|l| l.trim_start().starts_with("respawn_at_spawn"))
+            .expect("the default config has the key");
+        assert!(line.replace(' ', "").ends_with("=true"));
+    }
 
     #[test]
     fn parses_a_toml_array() {

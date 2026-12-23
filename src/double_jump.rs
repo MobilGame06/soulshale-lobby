@@ -57,8 +57,12 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
             Ok(())
         })?;
 
-    // Creative and spectator players keep their own flight.
+    // Creative and spectator players keep their own flight. Nested: the join sets the game mode
+    // from a task of this plugin, and the host refuses (with a warning) an event handler that
+    // would run inside it unless it allows that. This handler only updates the plugin's own
+    // state and calls nothing, so it is safe to nest.
     load.on::<event::PlayerGameModeChange>()
+        .nested()
         .handle(|lobby, _, e| {
             let id = player_id(e.player());
             if e.to() == abi::game_mode::CREATIVE || e.to() == abi::game_mode::SPECTATOR {
