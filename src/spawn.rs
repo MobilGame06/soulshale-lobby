@@ -3,6 +3,7 @@
 use soulshale_plugin::abi;
 use soulshale_plugin::prelude::*;
 
+use crate::settings::needs_rescue;
 use crate::state::Lobby;
 
 /// Runs `f` on the owner of a player. Commands run on the global owner, which owns no
@@ -52,13 +53,16 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     // Falling into the void sends the player back. Movement runs on the network side, so the
     // teleport is a task on the player's owner.
     load.on::<event::PlayerMove>().handle(|lobby, _, e| {
-        if e.to().pos.y >= lobby.settings.void_y() {
+        let void_y = lobby.settings.void_y();
+        if e.to().pos.y >= void_y {
             return Ok(());
         }
         let Some(spawn) = lobby.settings.spawn()? else {
             return Ok(());
         };
-        teleport(e.player(), spawn)?;
+        if needs_rescue(e.to().pos.y, void_y, spawn.pos.y) {
+            teleport(e.player(), spawn)?;
+        }
         Ok(())
     })?;
     Ok(())

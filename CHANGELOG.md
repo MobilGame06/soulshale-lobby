@@ -22,6 +22,18 @@ Needs Soulshale 0.1.0-beta.37 or newer (Minecraft 26.4.1).
 
 ### Fixed
 
+- `/setlobby` now saves the world too (it only saved the coordinates, so a spawn set outside
+  the world named in `spawn.world` sent players to the wrong world). For a world the plugin
+  cannot name (not `spawn.world`, `world`, `world_nether` or `world_the_end`) nothing is saved
+  and the operator is told to set `spawn.world` by hand.
+- A spawn with NaN, infinite or far-out-of-world coordinates (or a NaN yaw or pitch) is treated
+  as no spawn instead of teleporting players there; yaw is wrapped and pitch clamped.
+- A `void.y` of NaN no longer sends every move to the spawn, and a spawn below `void.y` no
+  longer teleports the player on every step.
+- The navigator's no-answer timeout of an earlier request (or of a player that left and came
+  back) no longer cancels a newer request; player counts from the proxy channel are bounded in
+  number and name length; a server name typed in `/server` cannot inject MiniMessage tags.
+
 - The warning `Plugin soulshale-lobby was called again while in a call (an event handler)` at
   the first login: the game mode and food level the join sets fire events the plugin handles
   itself, and the host refuses such a nested handler unless it is marked as nested. Both
