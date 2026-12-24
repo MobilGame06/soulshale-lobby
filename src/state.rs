@@ -1,6 +1,7 @@
 //! The plugin's shared state.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -28,8 +29,11 @@ pub struct Lobby {
     pub compass: Key,
     /// What the proxy told us about its servers.
     pub network: Mutex<Network>,
-    /// Players waiting for the proxy's answer to `GetServers`.
-    pub pending: Arc<Mutex<HashSet<PlayerId>>>,
+    /// Players waiting for the proxy's answer to `GetServers`, with the number of their request:
+    /// the timeout of an older request must not cancel a newer one.
+    pub pending: Arc<Mutex<HashMap<PlayerId, u64>>>,
+    /// Counts the requests of the navigator.
+    pub requests: AtomicU64,
     /// Per player: the server behind every slot of its open navigator.
     pub menus: Arc<Mutex<HashMap<PlayerId, HashMap<i32, String>>>>,
     /// Players that used their double jump and have not landed yet.
@@ -82,6 +86,7 @@ impl Lobby {
             compass,
             network: Mutex::default(),
             pending: Arc::default(),
+            requests: AtomicU64::new(0),
             menus: Arc::default(),
             cooldowns: Mutex::default(),
             airborne: Mutex::default(),

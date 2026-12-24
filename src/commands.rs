@@ -7,6 +7,7 @@ use soulshale_plugin::prelude::*;
 
 use crate::lang::{Lang, Msg, lang_of, text};
 use crate::navigator;
+use crate::settings::sane_place;
 use crate::spawn;
 use crate::state::{Lobby, lock};
 
@@ -127,7 +128,17 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
                 let (settings, lang) = (lobby.settings, lang_of(lobby, uuid));
                 spawn::on_player(uuid, move |ctx| {
                     let here = ctx.entity(uuid).location()?;
-                    settings.set_spawn(&here)?;
+                    let place = sane_place(
+                        [here.pos.x, here.pos.y, here.pos.z],
+                        f64::from(here.yaw),
+                        f64::from(here.pitch),
+                    );
+                    // A world the config cannot name would send players to the wrong world.
+                    let Some(world) = settings.world_name(here.world).filter(|_| place.is_some())
+                    else {
+                        return Player::new(uuid).send(text(lang, Msg::SpawnNotSaved, &[]));
+                    };
+                    settings.set_spawn(&here, &world)?;
                     let [x, y, z] = [here.pos.x, here.pos.y, here.pos.z].map(|c| format!("{c:.1}"));
                     Player::new(uuid).send(text(lang, Msg::SpawnSet, &[&x, &y, &z]))
                 })?;

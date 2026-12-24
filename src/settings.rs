@@ -25,15 +25,24 @@ impl Settings {
         let Ok(world) = World::find(&c.string_or("spawn.world", "world")) else {
             return Ok(None);
         };
+        let place = sane_place(
+            [
+                c.float("spawn.x")?,
+                c.float("spawn.y")?,
+                c.float("spawn.z")?,
+            ],
+            c.float("spawn.yaw")?,
+            c.float("spawn.pitch")?,
+        );
+        // A spawn that no player could stand on (NaN, far outside the world) is no spawn.
+        let Some(([x, y, z], yaw, pitch)) = place else {
+            return Ok(None);
+        };
         Ok(Some(abi::Location {
             world: world.0,
-            pos: abi::Vec3 {
-                x: c.float("spawn.x")?,
-                y: c.float("spawn.y")?,
-                z: c.float("spawn.z")?,
-            },
-            yaw: c.float("spawn.yaw")? as f32,
-            pitch: c.float("spawn.pitch")? as f32,
+            pos: abi::Vec3 { x, y, z },
+            yaw,
+            pitch,
         }))
     }
 
@@ -42,9 +51,28 @@ impl Settings {
         soulshale_plugin::raw::data::config_load(DEFAULTS)
     }
 
-    /// Makes a place the lobby spawn and saves it.
-    pub fn set_spawn(&self, at: &abi::Location) -> Result<()> {
+    /// The name the config knows a world by: the configured one, or a default dimension. `None`
+    /// for any other world, whose folder name the plugin cannot read.
+    pub fn world_name(&self, world: abi::WorldHandle) -> Option<String> {
+        let configured = self.0.string_or("spawn.world", "world");
+        [
+            configured.as_str(),
+            "world",
+            "world_nether",
+            "world_the_end",
+        ]
+        .into_iter()
+        .find(|name| World::find(name).is_ok_and(|found| found == World(world)))
+        .map(str::to_owned)
+    }
+
+    /// Makes a place the lobby spawn and saves it; `world` is the name it is known by.
+    pub fn set_spawn(&self, at: &abi::Location, world: &str) -> Result<()> {
         let c = &self.0;
+        c.set(
+            "spawn.world",
+            &format!("\"{}\"", world.replace('\\', "\\\\").replace('"', "\\\"")),
+        )?;
         c.set("spawn.x", &format!("{:.3}", at.pos.x))?;
         c.set("spawn.y", &format!("{:.3}", at.pos.y))?;
         c.set("spawn.z", &format!("{:.3}", at.pos.z))?;
@@ -54,9 +82,19 @@ impl Settings {
         c.save()
     }
 
+    /// Whether players respawn (after a death, out of the End, at a bed or anchor) at the lobby
+    /// spawn.
+    pub fn respawn_at_spawn(&self) -> bool {
+        self.0.bool_or("spawn.respawn_at_spawn", true)
+    }
+
     /// The height below which players are sent back to the spawn.
     pub fn void_y(&self) -> f64 {
-        self.0.float("void.y").unwrap_or(-20.0)
+        self.0
+            .float("void.y")
+            .ok()
+            .filter(|y| y.is_finite())
+            .unwrap_or(-20.0)
     }
 
     /// The fixed time of day, if there is one.
@@ -163,6 +201,33 @@ impl Settings {
     }
 }
 
+/// The farthest a player can be from the origin (the world border's limit), and the height
+/// range of a spawn.
+const MAX_HORIZONTAL: f64 = 29_999_984.0;
+const MIN_Y: f64 = -2048.0;
+const MAX_Y: f64 = 4096.0;
+
+/// A place a player can be sent to: finite coordinates inside the world's limits, the yaw
+/// wrapped to -180..180 and the pitch kept within -90..90. `None` for anything else.
+pub fn sane_place(pos: [f64; 3], yaw: f64, pitch: f64) -> Option<([f64; 3], f32, f32)> {
+    let [x, y, z] = pos;
+    let ok = x.abs() <= MAX_HORIZONTAL
+        && z.abs() <= MAX_HORIZONTAL
+        && (MIN_Y..=MAX_Y).contains(&y)
+        && yaw.is_finite()
+        && pitch.is_finite();
+    ok.then(|| {
+        let yaw = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+        (pos, yaw as f32, pitch.clamp(-90.0, 90.0) as f32)
+    })
+}
+
+/// Whether a player at height `y` is sent back to the spawn. Not when the spawn is itself below
+/// the line: the player would be sent back on every step.
+pub fn needs_rescue(y: f64, void_y: f64, spawn_y: f64) -> bool {
+    y < void_y && spawn_y >= void_y
+}
+
 /// The strings of a TOML array such as `["lobby", "paper"]`.
 fn parse_list(toml: &str) -> Vec<String> {
     toml.trim()
@@ -178,6 +243,42 @@ fn parse_list(toml: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn respawn_at_spawn_is_on_in_the_defaults() {
+        let line = DEFAULTS
+            .lines()
+            .find(|l| l.trim_start().starts_with("respawn_at_spawn"))
+            .expect("the default config has the key");
+        assert!(line.replace(' ', "").ends_with("=true"));
+    }
+
+    #[test]
+    fn places_must_be_finite_and_inside_the_world() {
+        assert!(sane_place([0.0, 64.0, 0.0], 0.0, 0.0).is_some());
+        assert!(sane_place([f64::NAN, 64.0, 0.0], 0.0, 0.0).is_none());
+        assert!(sane_place([0.0, f64::INFINITY, 0.0], 0.0, 0.0).is_none());
+        assert!(sane_place([3.0e7, 64.0, 0.0], 0.0, 0.0).is_none());
+        assert!(sane_place([0.0, 1.0e9, 0.0], 0.0, 0.0).is_none());
+        assert!(sane_place([0.0, 64.0, 0.0], f64::NAN, 0.0).is_none());
+        assert!(sane_place([0.0, 64.0, 0.0], 0.0, f64::NAN).is_none());
+    }
+
+    #[test]
+    fn yaw_wraps_and_pitch_clamps() {
+        let (_, yaw, pitch) = sane_place([0.0; 3], 450.0, 200.0).unwrap();
+        assert!((yaw - 90.0).abs() < 1e-4 && pitch == 90.0);
+        let (_, yaw, pitch) = sane_place([0.0; 3], -540.0, -91.0).unwrap();
+        assert!((yaw + 180.0).abs() < 1e-4 && pitch == -90.0);
+    }
+
+    #[test]
+    fn rescue_needs_a_spawn_above_the_line() {
+        assert!(needs_rescue(-30.0, -20.0, 64.0));
+        assert!(!needs_rescue(-20.0, -20.0, 64.0));
+        assert!(!needs_rescue(f64::NAN, -20.0, 64.0));
+        assert!(!needs_rescue(-30.0, -20.0, -25.0));
+    }
 
     #[test]
     fn parses_a_toml_array() {

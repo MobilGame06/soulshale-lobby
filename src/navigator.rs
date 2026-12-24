@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use soulshale_plugin::abi;
@@ -132,14 +133,20 @@ pub fn request(lobby: &Lobby, player: Uuid) -> Result<()> {
     if !lobby.throttle(player, "open", OPEN_COOLDOWN) {
         return Ok(());
     }
-    lock(&lobby.pending).insert(player_id(player));
+    let request = lobby.requests.fetch_add(1, Ordering::Relaxed);
+    lock(&lobby.pending).insert(player_id(player), request);
     // Without a proxy nobody answers: tell the player instead of staying silent.
     let (pending, lang) = (Arc::clone(&lobby.pending), lang_of(lobby, player));
     scheduler::run_on(
         scheduler::owner_of_entity(player)?,
         ANSWER_TIMEOUT,
         move |_| {
-            if lock(&pending).remove(&player_id(player)) {
+            // Only this request's own timeout counts: a newer request of the player (or of a
+            // player that left and came back) has its own.
+            let mut waiting = lock(&pending);
+            if waiting.get(&player_id(player)) == Some(&request) {
+                waiting.remove(&player_id(player));
+                drop(waiting);
                 Player::new(player).send(text(lang, Msg::NoAnswer, &[]))?;
             }
             Ok(())
@@ -162,6 +169,10 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
         None => servers.to_vec(),
     };
     let servers = &servers[..servers.len().min(MAX_SERVERS)];
+    // The proxy's answer can arrive after the player left.
+    if !lobby.is_player(player) {
+        return Ok(());
+    }
     if servers.is_empty() {
         return Player::new(player).send(text(lang, Msg::NoServers, &[]));
     }
@@ -184,7 +195,10 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
     // The answer of the proxy arrives from the network: the menu opens on the player's owner.
     spawn::on_player(player, move |ctx| {
         let p = ctx.player(player);
-        p.open(&menu)?;
+        // A player that left meanwhile has nothing to open: not an error.
+        if p.open(&menu).is_err() {
+            return Ok(());
+        }
         // After opening: the close of a navigator that was open before must not drop these.
         lock(&menus).insert(player_id(player), slots);
         if effects {
@@ -202,9 +216,9 @@ fn open(lobby: &Lobby, player: Uuid, servers: &[&str]) -> Result<()> {
 
 /// A player count arrived: remember it and refresh the buttons of open navigators.
 fn show_count(lobby: &Lobby, player: Uuid, server: &str, count: i32) -> Result<()> {
-    lock(&lobby.network)
-        .players
-        .insert(server.to_owned(), count);
+    if !remember_count(&mut lock(&lobby.network).players, server, count) {
+        return Ok(());
+    }
     let slot = lock(&lobby.menus)
         .get(&player_id(player))
         .and_then(|slots| {
@@ -221,6 +235,23 @@ fn show_count(lobby: &Lobby, player: Uuid, server: &str, count: i32) -> Result<(
         let _ = ctx.player(player).menu().set_slot(slot, &item);
         Ok(())
     })
+}
+
+/// The most servers whose player count is remembered, and the longest name taken.
+const MAX_COUNTS: usize = 256;
+const MAX_NAME: usize = 64;
+
+/// Remembers a player count; `false` for a name or a count that cannot be a real server's, so
+/// the map cannot grow without bound from bad frames.
+fn remember_count(players: &mut HashMap<String, i32>, server: &str, count: i32) -> bool {
+    if server.is_empty() || server.len() > MAX_NAME || count < 0 {
+        return false;
+    }
+    if players.len() >= MAX_COUNTS && !players.contains_key(server) {
+        return false;
+    }
+    players.insert(server.to_owned(), count);
+    true
 }
 
 pub fn register(load: &mut Load<Lobby>) -> Result<()> {
@@ -253,7 +284,10 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
                 Some(Reply::Servers(servers)) => {
                     lock(&lobby.network).servers =
                         servers.iter().map(|s| (*s).to_owned()).collect();
-                    if lock(&lobby.pending).remove(&player_id(e.player())) {
+                    if lock(&lobby.pending)
+                        .remove(&player_id(e.player()))
+                        .is_some()
+                    {
                         open(lobby, e.player(), &servers)?;
                     }
                 }
@@ -266,6 +300,8 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
         })?;
 
     // A closed navigator no longer receives count updates (they would hit the next menu).
+    // A menu closed because its player left fires this before `PlayerLeave`: the handler only
+    // forgets plugin state and calls nothing on the player, and `forget` is safe to run twice.
     load.on::<event::InventoryClose>().handle(|lobby, _, e| {
         if is_navigator(e.flags(), e.menu_type()) {
             lock(&lobby.menus).remove(&player_id(e.player()));
@@ -305,6 +341,11 @@ pub fn register(load: &mut Load<Lobby>) -> Result<()> {
     Ok(())
 }
 
+/// Makes a text safe to put into a MiniMessage template: no tag in it takes effect.
+fn escape_mini(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('<', "\\<")
+}
+
 /// Tells a player and sends it to a server. Needs no context, so commands can call it.
 pub fn connect(lobby: &Lobby, player: Uuid, server: &str) -> Result<()> {
     let p = Player::new(player);
@@ -316,7 +357,7 @@ pub fn connect(lobby: &Lobby, player: Uuid, server: &str) -> Result<()> {
     if !lobby.throttle(player, "connect", CONNECT_COOLDOWN) {
         return Ok(());
     }
-    p.send(text(lang, Msg::Joining, &[server]))?;
+    p.send(text(lang, Msg::Joining, &[&escape_mini(server)]))?;
     p.plugin_message(proxy::CHANNEL, &proxy::connect(server))
 }
 
@@ -345,6 +386,28 @@ mod tests {
                 .iter()
                 .all(|s| s % 9 != 0 && s % 9 != 8 && *s < rows * 9 - 9)
         );
+    }
+
+    #[test]
+    fn counts_are_bounded() {
+        let mut players = HashMap::new();
+        assert!(remember_count(&mut players, "paper", 3));
+        assert!(!remember_count(&mut players, "", 3));
+        assert!(!remember_count(&mut players, "paper", -1));
+        assert!(!remember_count(&mut players, &"x".repeat(MAX_NAME + 1), 1));
+        for i in 0..MAX_COUNTS {
+            remember_count(&mut players, &format!("s{i}"), 1);
+        }
+        assert_eq!(players.len(), MAX_COUNTS);
+        assert!(!remember_count(&mut players, "new", 1));
+        assert!(remember_count(&mut players, "paper", 9));
+        assert_eq!(players["paper"], 9);
+    }
+
+    #[test]
+    fn server_names_cannot_inject_tags() {
+        assert_eq!(escape_mini("a<b>"), "a\\<b>");
+        assert_eq!(escape_mini("plain"), "plain");
     }
 
     #[test]

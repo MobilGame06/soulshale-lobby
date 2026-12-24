@@ -34,6 +34,7 @@ pub enum Msg {
     YouAreHere,
     SpawnSet,
     SpawnMissing,
+    SpawnNotSaved,
     SentToSpawn,
     NoServer,
     Reloaded,
@@ -68,6 +69,12 @@ impl Msg {
             }
             (Self::SpawnMissing, Lang::De) => {
                 "<red>Es ist noch kein Lobby-Spawn gesetzt. Ein Operator kann ihn mit /setlobby setzen."
+            }
+            (Self::SpawnNotSaved, Lang::En) => {
+                "<red>The spawn was not saved: this world is not named in spawn.world. Set spawn.world in the config by hand."
+            }
+            (Self::SpawnNotSaved, Lang::De) => {
+                "<red>Der Spawn wurde nicht gespeichert: Diese Welt steht nicht in spawn.world. Trage spawn.world von Hand in die Config ein."
             }
             (Self::SentToSpawn, Lang::En) => "<gray>Back at the lobby spawn.",
             (Self::SentToSpawn, Lang::De) => "<gray>Zurück am Lobby-Spawn.",
