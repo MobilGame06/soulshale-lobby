@@ -1,0 +1,8 @@
+#:schema https://soulshale.org/schemas/soulshale-plugin-1.json
+format = 1
+name = "SoulshaleLobby"
+description = "Lobby for servers behind Velocity or BungeeCord: server navigator, lobby spawn, protection, double jump and world rules."
+authors = ["MobilGame06"]
+image = "assets/icon.png"
+category = "gameplay"
+website = "https://github.com/MobilGame06/soulshale-lobby"

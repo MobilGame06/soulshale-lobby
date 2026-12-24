@@ -3,8 +3,8 @@
 A lobby plugin for a [Soulshale](https://soulshale.org) server that sits behind a
 Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
-**Version 1.1.2**, built against Soulshale `0.1.0-beta.37` for Minecraft
-`26.4.1`; it needs beta.37 or newer. Soulshale's plugin API is stable at major version 1; the plugin needs API `1.0`.
+**Version 1.1.2**, built against Soulshale `0.1.0-beta.38` for Minecraft
+`26.4.1`; it needs beta.38 or newer. Soulshale's plugin API is stable at major version 1; the plugin needs API `1.0`.
 
 ## Features
 
@@ -30,11 +30,11 @@ Velocity or BungeeCord proxy. It is a native Soulshale plugin written in Rust.
 
 This is a native Soulshale plugin (`plugin.toml`, `.soul` package) for the
 [Soulshale plugin directory](https://soulshale.org/plugins). The directory lists public
-GitHub repositories that carry the topic `soulshale-plugin`; moderators approve the listing.
+GitHub repositories that carry the topic `soulshale-plugin`; moderators approve the listing. The listing name, icon and category come from `soulshale-plugin.toml` and `assets/icon.png`.
 
 ## Requirements
 
-- Soulshale `0.1.0-beta.37` or newer (Minecraft `26.4.1`) with plugins enabled (the default).
+- Soulshale `0.1.0-beta.38` or newer (Minecraft `26.4.1`) with plugins enabled (the default).
 - A proxy that answers the BungeeCord plugin message channel. Velocity does by default
   (`bungee-plugin-message-channel = true` in `velocity.toml`). Backend and proxy must forward
   player information, for Velocity `player-info-forwarding-mode = "modern"` and the proxy's

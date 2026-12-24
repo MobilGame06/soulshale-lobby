@@ -2,7 +2,7 @@
 
 ## [1.1.2] - unreleased
 
-Needs Soulshale 0.1.0-beta.37 or newer (Minecraft 26.4.1).
+Needs Soulshale 0.1.0-beta.38 or newer (Minecraft 26.4.1).
 
 ### Added
 
@@ -13,7 +13,7 @@ Needs Soulshale 0.1.0-beta.37 or newer (Minecraft 26.4.1).
 
 ### Changed
 
-- Built against Soulshale 0.1.0-beta.37 (was beta.35); the release notes name beta.37.
+- Built against Soulshale 0.1.0-beta.38 (was beta.35); the release notes name beta.38.
 - The void rescue no longer zeroes the velocity itself: the host stops an entity a plugin
   teleports.
 - The navigator opens nothing for a player that left before the proxy answered, and a
